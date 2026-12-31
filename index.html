@@ -267,6 +267,7 @@ function pxl(x0, y0, x1, y1, c) {
   }
 }
 function text(str, x, y, size, color, align, weight) {
+  ctx.direction = 'ltr';            // keep latin/number runs in reading order
   ctx.fillStyle = color;
   ctx.font = (weight || 'bold') + ' ' + size + 'px ui-monospace,Menlo,Consolas,monospace';
   ctx.textAlign = 'left';
