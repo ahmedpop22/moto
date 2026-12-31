@@ -375,7 +375,7 @@ const G = {
   angRear: 0, angFront: 0, shake: 0, topSpeed: 0, lastShiftT: -99,
   launchT: -1, best0to100: null, t0to100: null, perfect: 0, badShifts: 0, stalls: 0,
   judder: 0, bite: 0, wasLocked: false, rpmClutch: 0, abs: true, tc: false, zoom: 1,
-  rpmJump: 0, mirror: true,
+  rpmJump: 0, mirror: true, tyreT: 0.34,
 };
 const RPM = (w) => w * 60 / (2 * Math.PI);
 const W = (rpm) => rpm * 2 * Math.PI / 60;
@@ -497,7 +497,11 @@ function physStep(dt) {
   let Nr = P.mass * P.g * 0.53 + P.mass * aPrev * 0.62 / 1.44;
   Nf = Math.max(0, Nf);
   Nr = Math.max(P.mass * P.g * 0.18, Nr);
-  const FxTarget = Nr * P.mu * Math.sign(slip || 1) * (1 - Math.exp(-9 * Math.abs(slip)));
+  // tyre temperature: cold rubber spins, warm rubber bites
+  const heatIn = Math.min(1, Math.abs(slip) * 2.6 + G.v / 70);
+  G.tyreT = clamp(G.tyreT + (heatIn * 0.16 - G.tyreT * 0.075) * dt, 0, 1);
+  const muT = P.mu * (0.93 + 0.13 * G.tyreT);       // 0.93 cold .. 1.06 hot
+  const FxTarget = Nr * muT * Math.sign(slip || 1) * (1 - Math.exp(-9 * Math.abs(slip)));
   // tyre relaxation: keeps the contact patch force from snapping (and keeps the sim stable)
   G.Fx += (FxTarget - G.Fx) * Math.min(1, dt / 0.055);
   const Fx = G.Fx;
@@ -505,7 +509,7 @@ function physStep(dt) {
 
   /* ---- brakes ---- */
   const rearBrakeT = IN.rear ? P.rearBrakeMax : 0;
-  let frontBrakeF = IN.front ? Math.min(P.frontBrakeMax, Nf * P.mu * (G.abs ? 0.82 : 1.02)) : 0;
+  let frontBrakeF = IN.front ? Math.min(P.frontBrakeMax, Nf * muT * (G.abs ? 0.82 : 1.02)) : 0;
   if (G.wheelie > 0.25) frontBrakeF *= 0.15;   // the front wheel is off the ground
   const Tres = rearBrakeT * (G.wRear >= 0 ? 1 : -1) + tireTorque;
 
