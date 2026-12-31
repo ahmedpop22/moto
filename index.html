@@ -20,38 +20,38 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
   line-height:1.02;font-size:3.1vmin;background:rgba(10,13,20,.55);border:1.5px solid rgba(255,255,255,.30);
   box-shadow:0 3px 12px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.10);
   transition:transform .06s ease,background .06s ease,border-color .06s ease}
-.pad .lbl{display:block;margin-top:1px}
+.pad .lbl{display:block;margin-bottom:0}
 .pad .lbl small{font-size:.86em;font-weight:700;opacity:.85;display:block;line-height:1}
-.pad .ico{width:58%;height:58%;image-rendering:pixelated;display:block;margin-bottom:1px}
+.pad .ico{width:54%;height:54%;image-rendering:pixelated;display:block;margin-top:1px}
 .pad.on{transform:scale(.93)}
-#throttle{order:1;border-color:rgba(120,235,150,.55)}
+#throttle{order:5;border-color:rgba(120,235,150,.55)}
 #throttle.on{background:rgba(40,180,88,.62);border-color:#a6ffbe}
 #rearBrake{order:2;border-color:rgba(255,150,220,.45)}
 #rearBrake.on{background:rgba(170,60,140,.62);border-color:#ffa6e2}
-#clutchTrack{order:3;position:relative;pointer-events:auto;width:var(--d);height:var(--d);border-radius:50%;
+#clutchTrack{order:4;position:relative;pointer-events:auto;width:var(--d);height:var(--d);border-radius:50%;
   background:rgba(10,13,20,.55);border:1.5px solid rgba(110,170,255,.50);
   box-shadow:0 3px 12px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.10);overflow:hidden;touch-action:none}
 #clutchBite{position:absolute;left:0;right:0;background:rgba(80,150,255,.22);
   border-top:1px solid rgba(150,200,255,.45);border-bottom:1px solid rgba(150,200,255,.45)}
-#clutchKnob{position:absolute;left:22%;right:22%;height:17%;border-radius:50%;background:#3f8cff;
+#clutchKnob{position:absolute;left:24%;right:24%;height:13%;border-radius:50%;background:#3f8cff;
   box-shadow:0 0 8px rgba(63,140,255,.7),0 1px 3px rgba(0,0,0,.6)}
 #clutchKnob.grab{background:#9fc8ff}
-#clutchWord{position:absolute;left:0;right:0;bottom:7%;text-align:center;font-size:2.4vmin;font-weight:800;
-  color:#a8c4e6;opacity:.95;pointer-events:none}
-.cluIco{position:absolute;left:50%;top:8%;transform:translateX(-50%);width:40%;height:40%;margin:0!important}
+#clutchWord{position:absolute;left:0;right:0;top:8%;text-align:center;font-size:2.4vmin;font-weight:800;
+  color:#dfe6f2;opacity:.95;pointer-events:none}
+.cluIco{position:absolute;left:50%;top:19%;transform:translateX(-50%);width:34%;height:34%;margin:0!important}
 .pad.off{opacity:0;pointer-events:none;transform:scale(.82)}
 .pad,.clutchWrap{transition:opacity .25s ease,transform .18s ease,background .06s,border-color .06s}
 #clutchWord2{display:none}
-#gearCluster{order:4;display:flex;align-items:center;gap:var(--g);pointer-events:none;direction:ltr}
+#gearCluster{order:3;display:flex;align-items:center;gap:var(--g);pointer-events:none;direction:ltr}
 .gbtn{width:var(--d);height:var(--d);font-size:5.4vmin}
 .gbtn.on{background:rgba(240,170,50,.62);border-color:#ffe0a0}
 #gearBox{width:var(--d);height:var(--d);display:flex;flex-direction:column;align-items:center;justify-content:center;
   border-radius:50%;background:rgba(8,11,18,.66);border:1.5px solid rgba(255,255,255,.22);color:#eef2fa}
 #gearBox b{font-size:6.6vmin;font-weight:900;line-height:1}
 #gearBox i{font-style:normal;font-size:1.9vmin;color:#7d8ba4;margin-top:-.2vmin;letter-spacing:.05em}
-#wheelieBtn{order:5;border-color:rgba(255,205,100,.55)}
+#wheelieBtn{order:0;border-color:rgba(255,205,100,.55)}
 #wheelieBtn.on{background:rgba(240,170,50,.62);border-color:#ffe0a0}
-#frontBrake{order:6;border-color:rgba(235,120,100,.55)}
+#frontBrake{order:1;border-color:rgba(235,120,100,.55)}
 #frontBrake.on{background:rgba(200,60,50,.62);border-color:#ff9f96}
 #sideBtns{position:absolute;right:1.5vmin;bottom:calc(2.2vmin + var(--d) + 2.4vmin);display:flex;flex-direction:column;
   gap:1.1vmin;pointer-events:auto}
@@ -94,8 +94,8 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 <canvas id="game"></canvas>
 <div id="ui">
   <div id="padrow">
-    <div class="pad" id="throttle"><canvas class="ico" id="icoThrottle" width="26" height="26"></canvas><span class="lbl">بنزين</span></div>
-    <div class="pad" id="rearBrake"><canvas class="ico" id="icoRear" width="26" height="26"></canvas><span class="lbl">فرامل<small>ورا</small></span></div>
+    <div class="pad" id="throttle"><span class="lbl">بنزين</span><canvas class="ico" id="icoThrottle" width="26" height="26"></canvas></div>
+    <div class="pad" id="rearBrake"><span class="lbl">فرامل<small>ورا</small></span><canvas class="ico" id="icoRear" width="26" height="26"></canvas></div>
     <div id="clutchTrack">
       <div id="clutchBite"></div>
       <div id="clutchKnob"></div>
@@ -107,8 +107,8 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
       <div id="gearBox"><b id="gearNum">N</b><i>GEAR</i></div>
       <div class="pad gbtn" id="gearUp">▲</div>
     </div>
-    <div class="pad" id="wheelieBtn"><canvas class="ico" id="icoWheelie" width="26" height="26"></canvas><span class="lbl">رفعة</span></div>
-    <div class="pad" id="frontBrake"><canvas class="ico" id="icoFront" width="26" height="26"></canvas><span class="lbl">فرامل<small>قدام</small></span></div>
+    <div class="pad" id="wheelieBtn"><span class="lbl">رفعة</span><canvas class="ico" id="icoWheelie" width="26" height="26"></canvas></div>
+    <div class="pad" id="frontBrake"><span class="lbl">فرامل<small>قدام</small></span><canvas class="ico" id="icoFront" width="26" height="26"></canvas></div>
   </div>
   <div id="sideBtns">
     <div class="sbtn on" id="btnMirror" title="مراية">
@@ -1381,40 +1381,69 @@ function paintIcons() {
   const C = (id) => { const e = document.getElementById(id); if (!e) return null; const c = e.getContext('2d'); c.clearRect(0, 0, 26, 26); return c; };
   const R = (c, x, y, w, h, col) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
   const ring = (c, cx, cy, r, col, t) => {
-    for (let a = 0; a < 360; a += 7) {
+    for (let a = 0; a < 360; a += 6) {
       const x = cx + Math.cos(a * Math.PI / 180) * r, y = cy + Math.sin(a * Math.PI / 180) * r;
       R(c, Math.round(x), Math.round(y), t || 1, t || 1, col);
     }
   };
+  const holes = (c, cx, cy, r, col) => {
+    for (let a = 0; a < 360; a += 45) {
+      const x = cx + Math.cos(a * Math.PI / 180) * r, y = cy + Math.sin(a * Math.PI / 180) * r;
+      R(c, Math.round(x), Math.round(y), 1, 1, col);
+    }
+  };
+  const line = (c, x1, y1, x2, y2, col, w) => {
+    const n = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) || 1;
+    for (let i = 0; i <= n; i++) R(c, Math.round(x1 + (x2 - x1) * i / n), Math.round(y1 + (y2 - y1) * i / n), w || 1, w || 1, col);
+  };
   let c;
-  if ((c = C('icoThrottle'))) {                       // twist grip
-    R(c, 1, 12, 4, 3, '#8b93a2');
-    R(c, 5, 11, 16, 5, '#d7deeb');
-    for (let x = 9; x <= 19; x += 2) R(c, x, 12, 1, 3, '#7e8798');
-    R(c, 21, 10, 4, 7, '#eef2fa');
+  if ((c = C('icoThrottle'))) {                        // twist grip: housing, ribbed grip, bar end
+    R(c, 1, 12, 4, 6, '#4f5866');
+    R(c, 2, 13, 2, 4, '#8b93a2');
+    R(c, 5, 11, 15, 7, '#c9d2e2');
+    for (let x = 7; x <= 18; x += 2) R(c, x, 12, 1, 5, '#6f7888');
+    R(c, 20, 10, 4, 9, '#8b93a2');
+    R(c, 21, 12, 2, 5, '#dfe6f2');
+    R(c, 5, 10, 15, 1, '#eef3ff');
   }
-  if ((c = C('icoFront'))) {                          // brake disc + red caliper
-    ring(c, 12, 13, 8, '#cfd7e6', 2);
-    R(c, 11, 12, 3, 3, '#8b93a2');
-    R(c, 17, 4, 6, 5, '#e05a4a');
-    R(c, 18, 5, 4, 3, '#ff8a7a');
+  if ((c = C('icoFront'))) {                           // drilled front disc + caliper
+    ring(c, 12, 13, 9, '#cfd7e6', 1);
+    ring(c, 12, 13, 7, '#7d8698', 1);
+    holes(c, 12, 13, 8, '#3a4252');
+    R(c, 11, 12, 3, 3, '#5d6675');
+    R(c, 16, 2, 8, 7, '#b8442f');
+    R(c, 17, 3, 6, 5, '#e05a4a');
+    R(c, 18, 4, 4, 1, '#ff9b8b');
+    R(c, 15, 8, 3, 3, '#8b93a2');
   }
-  if ((c = C('icoRear'))) {                           // smaller disc + rear caliper
-    ring(c, 13, 14, 6, '#cfd7e6', 2);
-    R(c, 12, 13, 3, 3, '#8b93a2');
-    R(c, 18, 6, 5, 4, '#e07ac0');
+  if ((c = C('icoRear'))) {                            // smaller disc + caliper + pedal
+    ring(c, 11, 10, 6, '#cfd7e6', 1);
+    ring(c, 11, 10, 4, '#7d8698', 1);
+    holes(c, 11, 10, 5, '#3a4252');
+    R(c, 10, 9, 3, 3, '#5d6675');
+    R(c, 15, 3, 7, 5, '#a8488f');
+    R(c, 16, 4, 5, 3, '#e07ac0');
+    line(c, 5, 20, 18, 17, '#8b93a2', 2);
+    R(c, 2, 18, 5, 4, '#c9d2e2');
   }
-  if ((c = C('icoClutch'))) {                         // clutch lever + perch
-    for (let i = 0; i < 10; i++) R(c, 6 + i, 19 - i, 2, 2, '#d7deeb');
-    R(c, 16, 7, 4, 4, '#eef2fa');
-    R(c, 2, 18, 5, 5, '#8b93a2');
-    R(c, 3, 19, 3, 3, '#5d6675');
+  if ((c = C('icoClutch'))) {                          // perch, metal lever, ball end, cable
+    R(c, 1, 15, 6, 7, '#4f5866');
+    R(c, 2, 16, 4, 5, '#8b93a2');
+    line(c, 5, 18, 17, 7, '#c9d2e2', 2);
+    line(c, 6, 18, 17, 8, '#7d8698', 1);
+    R(c, 17, 4, 4, 4, '#eef3ff');
+    R(c, 18, 5, 2, 2, '#c9d2e2');
+    line(c, 2, 15, 1, 8, '#8b93a2', 1);
+    R(c, 0, 6, 3, 2, '#5d6675');
   }
-  if ((c = C('icoWheelie'))) {                        // bike on one wheel
-    ring(c, 7, 19, 4, '#cfd7e6', 2);
-    ring(c, 20, 7, 3, '#cfd7e6', 2);
-    for (let i = 0; i < 9; i++) R(c, 8 + i, 17 - i, 2, 2, '#8b93a2');
-    R(c, 13, 7, 3, 3, '#eef2fa');
+  if ((c = C('icoWheelie'))) {                         // bike up on the rear wheel
+    ring(c, 7, 20, 4, '#cfd7e6', 1);
+    R(c, 6, 19, 3, 3, '#5d6675');
+    ring(c, 21, 6, 3, '#cfd7e6', 1);
+    line(c, 8, 18, 15, 11, '#c9d2e2', 2);
+    line(c, 15, 11, 20, 7, '#8b93a2', 1);
+    R(c, 12, 6, 3, 3, '#eef3ff');
+    line(c, 10, 9, 15, 12, '#8b93a2', 1);
   }
 }
 
@@ -1507,11 +1536,11 @@ function toast(msg, bad) {
 }
 let knobPct = -1;
 function initClutchUI() {
-  biteEl.style.bottom = (22 + BITE_CLOSED * 56) + '%';
-  biteEl.style.height = ((BITE_OPEN - BITE_CLOSED) * 56) + '%';
+  biteEl.style.bottom = (5 + BITE_CLOSED * 34) + '%';
+  biteEl.style.height = ((BITE_OPEN - BITE_CLOSED) * 34) + '%';
 }
 function updateClutchUI() {
-  const v = Math.round(22 + G.lever * 56);
+  const v = Math.round(5 + G.lever * 34);
   if (v !== knobPct) { knobPct = v; knobEl.style.bottom = v + '%'; }
 }
 const gearNumEl = document.getElementById('gearNum');
