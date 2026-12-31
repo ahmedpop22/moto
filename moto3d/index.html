@@ -772,15 +772,16 @@ for (const s of [-1, 1]) {
 const RIVAL = new THREE.Group();
 scene.add(RIVAL);
 (function () {
-  const f = makeCar(false);
-  while (f.children.length) RIVAL.add(f.children[0]);
-  RIVAL.traverse(o => {
-    if (o.isMesh && o.material && o.material.color && o.material.color.getHex() !== 0x14161a) {
-      if (o.material.color.getHex() === 0x1a2432) return;
-      o.material = new THREE.MeshLambertMaterial({ color: 0x1f4fa8 });
-    }
+  const rb = bike.clone(true);
+  rb.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = o.material.clone();
+    const h = o.material.color.getHex();
+    if (h === 0xb32218) o.material.color.setHex(0x1f5fd0);      // red bodywork -> blue
+    else if (h === 0x7c130d) o.material.color.setHex(0x133f8a);
   });
-  RIVAL.userData = { L: 4.4, W: 1.86, v: 15.5, lane: 1, big: false };
+  RIVAL.add(rb);
+  RIVAL.userData = { v: 15.5, lane: 1 };
   RIVAL.position.set(laneX(1), 0, -55);
 })();
 
