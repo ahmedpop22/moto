@@ -21,11 +21,18 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 .pad.on{transform:scale(.94)}
 #throttle{width:24vmin;height:24vmin;right:3vmin;bottom:3vmin;font-size:4.2vmin;border-color:rgba(110,225,140,.45)}
 #throttle.on{background:rgba(40,180,88,.78);border-color:#a6ffbe}
-#clutch{width:21vmin;height:21vmin;left:3vmin;bottom:3vmin;font-size:3.8vmin;border-color:rgba(110,170,255,.45)}
-#clutch.on{background:rgba(44,112,220,.80);border-color:#a9cdff}
-#frontBrake{width:15vmin;height:15vmin;left:25vmin;bottom:5.5vmin;font-size:2.9vmin}
+#clutchTrack{position:absolute;left:2.5vmin;bottom:4vmin;width:14vmin;height:44vmin;pointer-events:auto;
+  border-radius:6vmin;background:rgba(14,17,24,.52);border:2px solid rgba(110,170,255,.40);
+  box-shadow:0 2px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden;touch-action:none}
+#clutchBite{position:absolute;left:0;right:0;background:rgba(80,150,255,.22);border-top:1px solid rgba(150,200,255,.55);border-bottom:1px solid rgba(150,200,255,.55)}
+#clutchKnob{position:absolute;left:6%;right:6%;height:7%;border-radius:3vmin;background:#3f8cff;
+  box-shadow:0 0 10px rgba(63,140,255,.65);transition:background .08s}
+#clutchKnob.grab{background:#9fc8ff}
+#clutchWord{position:absolute;left:0;right:0;bottom:1.4vmin;text-align:center;font-size:2.5vmin;font-weight:800;color:#8fb2dc;opacity:.9}
+#clutchWord2{position:absolute;left:0;right:0;top:1.4vmin;text-align:center;font-size:2.5vmin;font-weight:800;color:#8fb2dc;opacity:.9}
+#frontBrake{width:15vmin;height:15vmin;left:17vmin;bottom:4vmin;font-size:2.9vmin}
 #frontBrake.on{background:rgba(200,60,50,.80);border-color:#ff9f96}
-#rearBrake{width:15vmin;height:15vmin;left:8vmin;bottom:25vmin;font-size:2.9vmin}
+#rearBrake{width:15vmin;height:15vmin;left:17vmin;bottom:21vmin;font-size:2.9vmin}
 #rearBrake.on{background:rgba(170,60,140,.80);border-color:#ffa6e2}
 .gear{width:14vmin;height:14vmin;font-size:5vmin;border-radius:26%}
 #gearUp{right:3vmin;bottom:29vmin}
@@ -57,7 +64,12 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 <canvas id="game"></canvas>
 <div id="ui">
   <div class="pad" id="throttle">بنزين</div>
-  <div class="pad" id="clutch">كلتش</div>
+  <div id="clutchTrack">
+    <div id="clutchBite"></div>
+    <div id="clutchKnob"></div>
+    <div id="clutchWord2">مفصول</div>
+    <div id="clutchWord">معشق</div>
+  </div>
   <div class="pad" id="frontBrake">فرامل<small>قدام</small></div>
   <div class="pad" id="rearBrake">فرامل<small>ورا</small></div>
   <div class="pad gear" id="gearUp">▲</div>
@@ -69,7 +81,7 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 <div id="boot">
   <h1>موتوسيكل</h1>
   <div class="sub">الفيزيك الأول، الجرافيك بيكسل بسيط.<br>الغيارات، الكلتش، لفة المكنة، وإحساس نقل الحركة.</div>
-  <div class="keys">كلتش بالشمال · بنزين باليمين · الغيارات فوق يمين<br>افلت الكلتش بالراحة عشان تطلع من غير ما تبطل</div>
+  <div class="keys">الكلتش شريط في الشمال: اسحبه لفوق يبقى مفصول، وافلته بالراحة على قد ما تحب.<br>بنزين باليمين · الغيارات فوق يمين</div>
   <button id="go">دوس للبدء</button>
 </div>
 <script>
@@ -120,9 +132,30 @@ function bindPad(id, key) {
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
 bindPad('throttle', 'throttle');
-bindPad('clutch', 'clutch');
 bindPad('frontBrake', 'front');
 bindPad('rearBrake', 'rear');
+/* analog clutch lever: the lever follows the thumb, and springs back when you let go */
+const trackEl = document.getElementById('clutchTrack');
+const knobEl = document.getElementById('clutchKnob');
+const biteEl = document.getElementById('clutchBite');
+function clutchFromEvent(e) {
+  const r = trackEl.getBoundingClientRect();
+  const t = clamp((e.clientY - r.top) / Math.max(1, r.height), 0, 1);
+  IN.clutchValue = 1 - t;          // top of the track = pulled = disengaged
+  IN.clutchActive = true;
+}
+trackEl.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  try { trackEl.setPointerCapture(e.pointerId); } catch (x) {}
+  knobEl.classList.add('grab');
+  clutchFromEvent(e);
+});
+trackEl.addEventListener('pointermove', (e) => { if (IN.clutchActive) { e.preventDefault(); clutchFromEvent(e); } });
+const clutchUp = (e) => { e.preventDefault(); IN.clutchActive = false; knobEl.classList.remove('grab'); };
+trackEl.addEventListener('pointerup', clutchUp);
+trackEl.addEventListener('pointercancel', clutchUp);
+trackEl.addEventListener('contextmenu', e => e.preventDefault());
+
 const tapPad = (id, fn) => {
   const el = document.getElementById(id);
   PAD[id] = el;
@@ -139,7 +172,7 @@ addEventListener('keydown', (e) => {
   const k = e.key.toLowerCase();
   keys[k] = true;
   if (k === 'w' || k === 'arrowup') IN.throttle = 1;
-  if (k === 'c' || k === 'shift') IN.clutch = 1;
+  if (k === 'c' || k === 'shift') { IN.clutchActive = true; IN.clutchValue = 1; }
   if (k === 's' || k === 'arrowdown') IN.front = 1;
   if (k === 'x') IN.rear = 1;
   if (k === 'a' || k === 'arrowleft') IN.left = 1;
@@ -152,7 +185,7 @@ addEventListener('keyup', (e) => {
   const k = e.key.toLowerCase();
   keys[k] = false;
   if (k === 'w' || k === 'arrowup') IN.throttle = 0;
-  if (k === 'c' || k === 'shift') IN.clutch = 0;
+  if (k === 'c' || k === 'shift') { IN.clutchActive = false; }
   if (k === 's' || k === 'arrowdown') IN.front = 0;
   if (k === 'x') IN.rear = 0;
   if (k === 'a' || k === 'arrowleft') IN.left = 0;
@@ -221,7 +254,7 @@ function torqueAt(rpm) {
   }
   return TC[TC.length-1][1];
 }
-const BITE_OPEN = 0.88, BITE_CLOSED = 0.02;
+const BITE_OPEN = 0.80, BITE_CLOSED = 0.28;
 function clutchCap(lever) {
   if (lever >= BITE_OPEN) return 0;
   if (lever <= BITE_CLOSED) return P.clutchMax;
@@ -304,10 +337,14 @@ function shift(dir) {
 
 function physStep(dt) {
   /* ---- clutch lever travel (press fast, release slower = feather) ---- */
-  const want = IN.clutch ? 1 : 0;
   const wasIn = G.lever > 0.45;
-  if (want > G.lever) G.lever = Math.min(1, G.lever + dt * 7.5);
-  else G.lever = Math.max(0, G.lever - dt * 1.5);
+  if (IN.clutchActive) {
+    // analog: the lever sits exactly where his thumb is
+    G.lever += (IN.clutchValue - G.lever) * Math.min(1, dt * 26);
+  } else {
+    // let go and the lever springs home: fast = dump, and that is how you stall it
+    G.lever = Math.max(0, G.lever - dt * 3.4);
+  }
   if (!wasIn && G.lever > 0.45) G.rpmClutch = RPM(G.wEng);
 
   /* ---- throttle ---- */
@@ -1184,7 +1221,17 @@ function toast(msg, bad) {
   el.textContent = msg; el.className = bad ? 'show bad' : 'show';
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 1000);
 }
+let knobPct = -1;
+function initClutchUI() {
+  biteEl.style.bottom = (BITE_CLOSED * 93) + '%';
+  biteEl.style.height = ((BITE_OPEN - BITE_CLOSED) * 93) + '%';
+}
+function updateClutchUI() {
+  const v = Math.round(G.lever * 93);
+  if (v !== knobPct) { knobPct = v; knobEl.style.bottom = v + '%'; }
+}
 function updateDOM() {
+  updateClutchUI();
   const sb = PAD.startBtn;
   if (!sb) return;
   if (!G.engineOn && G.starterT <= 0) sb.classList.add('show'); else sb.classList.remove('show');
@@ -1226,6 +1273,7 @@ function startGame() {
 document.getElementById('go').addEventListener('click', startGame);
 document.getElementById('boot').addEventListener('pointerdown', (e) => { if (e.target.id !== 'go') startGame(); });
 
+initClutchUI();
 resize();
 requestAnimationFrame(frame);
 
