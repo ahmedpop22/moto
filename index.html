@@ -445,7 +445,7 @@ const SND = {
     this.ac = ac;
     if (ac.state === 'suspended') ac.resume();
 
-    this.master = ac.createGain(); this.master.gain.value = 0.9;
+    this.master = ac.createGain(); this.master.gain.value = 1.0;
     this.master.connect(ac.destination);
 
     // noise buffer
@@ -506,7 +506,7 @@ const SND = {
     this.set(this.o3.o.frequency, f0 * 0.5, 0.02);
     this.set(this.o4.o.frequency, f0 * 1.503, 0.02);
     const load = on ? 1 : 0;
-    const g = load * (0.055 + 0.115 * thr + 0.05 * Math.min(1, rpm / 12000));
+    const g = load * (0.075 + 0.145 * thr + 0.055 * Math.min(1, rpm / 12000));
     this.set(this.engGain.gain, g, 0.04);
     this.set(this.lp.frequency, 240 + rpm * 0.085 + thr * 1900, 0.05);
     this.set(this.intakeGain.gain, load * thr * 0.055, 0.05);
@@ -1057,7 +1057,7 @@ function drawHUD() {
     if (Math.floor(G.time * 3) % 2 === 0) text('OFF', cx + 18, cy + 12, 8, '#ff5a4a', 'center');
   }
   if (G.starterT > 0) text('...', cx + 18, cy + 12, 8, '#ffd479', 'center');
-  if (G.slip > 0.14 && G.v < 26) text('SPIN', cx + 26, cy + 20, 7, '#ffb020', 'center');
+  if (G.slip > 0.14 && G.v < 26) text('SPIN', 112, 90, 7, '#ffb020', 'center');
 }
 
 /* ============================================================
