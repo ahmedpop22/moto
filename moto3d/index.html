@@ -139,13 +139,13 @@ body.fp #aids{bottom:20vmin}
   padding:.5vmin 1.6vmin;display:flex;flex-direction:column;align-items:center;min-width:15vmin}
 .ts b{color:#fff;font-size:3.2vmin;font-weight:900;line-height:1.05}
 .ts i{color:#8b97ad;font-size:1.5vmin;font-weight:700;letter-spacing:.1em;font-style:normal}
-.vslider{position:absolute;top:40vmin;display:flex;flex-direction:column;align-items:center;gap:1.1vmin;pointer-events:auto}
+.vslider{position:absolute;top:8vmin;display:flex;flex-direction:column;align-items:center;gap:1.1vmin;pointer-events:auto}
 /* his controls, drawn like the reel: two long pills up the sides, one short
    pill across the bottom left, nothing touching anything */
 #clutchWrap{left:1.6vmin}
 #thrWrap{right:1.6vmin}
 .vlabel{color:#eef3fa;font-size:1.9vmin;font-weight:800;text-shadow:0 1px 6px #000,0 0 2px #000;letter-spacing:.06em}
-.vtrack{position:relative;width:14vmin;height:34vmin;border-radius:7vmin;
+.vtrack{position:relative;width:14vmin;height:30vmin;border-radius:7vmin;
   background:rgba(9,13,19,.30);border:1.5px solid rgba(233,240,250,.60);
   box-shadow:0 4px 16px rgba(0,0,0,.42),inset 0 0 3vmin rgba(255,255,255,.06);
   touch-action:none;overflow:hidden}
@@ -186,9 +186,9 @@ body.fp #aids{bottom:20vmin}
 #shifter b{color:#fff;font-size:6.4vmin;font-weight:900;line-height:1}
 #shifter .arrow{color:#cfd8e6;font-size:3.2vmin;line-height:1;padding:.7vmin 5vmin;user-select:none}
 #shifter .arrow.on{color:#ff6b5e;transform:scale(.92)}
-#toggles{position:absolute;right:2.2vmin;top:11vmin;display:flex;flex-direction:column;gap:1vmin;pointer-events:auto}
+#toggles{position:absolute;left:50%;transform:translateX(-50%);top:11.5vmin;display:flex;flex-direction:row;gap:1vmin;pointer-events:auto}
 .tg{background:rgba(10,14,20,.58);border:1px solid rgba(200,212,232,.30);border-radius:1.3vmin;
-  color:#dfe6f2;font-size:1.8vmin;font-weight:800;padding:1vmin 1.2vmin;text-align:center;min-width:14vmin}
+  color:#dfe6f2;font-size:1.8vmin;font-weight:800;padding:1vmin 1.2vmin;text-align:center;min-width:11vmin;white-space:nowrap}
 .tg.on{background:rgba(70,140,240,.5);border-color:#a9cdff;color:#fff}
 
 #result{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
@@ -1109,7 +1109,7 @@ function vSlider(trackId, knobId, onVal, spring) {
     const r = tr.getBoundingClientRect();
     let p = 1 - (clientY - r.top) / r.height;
     p = clamp(p, 0, 1);
-    kn.style.bottom = (8.8 + p * 46.2) + '%';
+    kn.style.bottom = (8 + p * 44) + '%';
     onVal(p);
   }
   tr.addEventListener('pointerdown', e => {
@@ -1213,7 +1213,7 @@ document.getElementById('tgRestart').addEventListener('pointerdown', e => {
   e.preventDefault();
   G.v = 0; G.gear = 1; G.rpm = IDLE; G.dist = 0; G.lane = 1; G.x = 0; G.steer = 0; G.steerIn = 0; G.leanN = 0;
   G.top = 0; G.raceT = 0; G.raceOn = false; G.stall = 0; G.wheelie = 0; G.wheelieV = 0;
-  G.clutch = 1; document.getElementById('clKnob').style.bottom = '55%';
+  G.clutch = 1; document.getElementById('clKnob').style.bottom = '52%';
   toast('من الأول');
 });
 
@@ -1273,7 +1273,7 @@ addEventListener('keydown', e => {
   if (k === 's' || k === 'arrowdown') IN.front = 1;
   if (k === 'e') { G.clutch = 1; shift(+1); G.clutch = 0; }
   if (k === 'q') { G.clutch = 1; shift(-1); G.clutch = 0; }
-  if (k === 'x') { G.clutch = 1; document.getElementById('clKnob').style.bottom = '55%'; }
+  if (k === 'x') { G.clutch = 1; document.getElementById('clKnob').style.bottom = '52%'; }
   if (k === 'z') { G.clutch = 0; document.getElementById('clKnob').style.bottom = '8.8%'; }
   if (k === 'd' || k === 'arrowright') G.steerIn = 1;
   if (k === 'a' || k === 'arrowleft') G.steerIn = -1;
