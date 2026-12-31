@@ -341,23 +341,56 @@ function roadTex() {
   return t;
 }
 const rTex = roadTex();
-const road = new THREE.Mesh(
-  new THREE.PlaneGeometry(ROAD_W, 1500),
-  new THREE.MeshLambertMaterial({ map: rTex })
-);
+// the road bends: lateral offset of the centreline at a world z (0 right under the bike)
+let distNow = 0;
+function roadCurv() {
+  return 0.0017 * Math.sin(distNow / 340) + 0.0007 * Math.sin(distNow / 120 + 2.1);
+}
+function roadOff(z) {
+  const c = roadCurv();
+  return clamp(0.5 * c * z * z, -70, 70);
+}
+function roadSlope(z) { return roadCurv() * z; }          // dx/dz
+const ROAD_SEGS = 150;
+const roadGeo = new THREE.PlaneGeometry(ROAD_W, 1500, 1, ROAD_SEGS);
+const roadBaseX = roadGeo.attributes.position.array.slice();
+const road = new THREE.Mesh(roadGeo, new THREE.MeshLambertMaterial({ map: rTex }));
 road.rotation.x = -Math.PI / 2;
 road.position.set(0, 0, -600);
 scene.add(road);
+function bendRoad() {
+  const pos = roadGeo.attributes.position.array;
+  for (let i = 0; i < pos.length; i += 3) {
+    const worldZ = -roadBaseX[i + 1] - 600;
+    pos[i] = roadBaseX[i] + roadOff(worldZ);
+  }
+  roadGeo.attributes.position.needsUpdate = true;
+  roadGeo.computeVertexNormals();
+}
 
 /* ---------- guardrails + posts ---------- */
 const metalMat = new THREE.MeshLambertMaterial({ color: 0xa8b0ba });
-for (const s of [-1, 1]) {
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.34, 1400), metalMat);
-  rail.position.set(s * (ROAD_W / 2 + 0.45), 0.62, -600);
-  scene.add(rail);
-  const rail2 = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.16, 1400), new THREE.MeshLambertMaterial({ color: 0x7d858f }));
-  rail2.position.set(s * (ROAD_W / 2 + 0.45), 0.30, -600);
-  scene.add(rail2);
+const RAIL_SEG = 13.4, RAIL_N = 112;
+const railMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.34, RAIL_SEG), metalMat, RAIL_N * 2);
+const railMesh2 = new THREE.InstancedMesh(new THREE.BoxGeometry(0.07, 0.16, RAIL_SEG),
+  new THREE.MeshLambertMaterial({ color: 0x7d858f }), RAIL_N * 2);
+scene.add(railMesh, railMesh2);
+const rails = [];
+for (const s of [-1, 1]) for (let i = 0; i < RAIL_N; i++) {
+  rails.push({ s, z: -i * RAIL_SEG + 6 });
+}
+function drawRails() {
+  for (let i = 0; i < rails.length; i++) {
+    const r = rails[i];
+    const x = r.s * (ROAD_W / 2 + 0.45) + roadOff(r.z);
+    const yaw = Math.atan(roadSlope(r.z));
+    dummy.rotation.set(0, yaw, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.position.set(x, 0.62, r.z); dummy.updateMatrix(); railMesh.setMatrixAt(i, dummy.matrix);
+    dummy.position.set(x, 0.30, r.z); dummy.updateMatrix(); railMesh2.setMatrixAt(i, dummy.matrix);
+  }
+  railMesh.instanceMatrix.needsUpdate = true;
+  railMesh2.instanceMatrix.needsUpdate = true;
 }
 
 /* ---------- scenery (instanced, recycled) ---------- */
@@ -402,24 +435,26 @@ seedScenery();
 const dummy = new THREE.Object3D();
 function drawScenery() {
   for (let i = 0; i < posts.length; i++) {
-    dummy.position.set(posts[i].x, 0.45, posts[i].z);
+    dummy.position.set(posts[i].x + roadOff(posts[i].z), 0.45, posts[i].z);
     dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
     postMesh.setMatrixAt(i, dummy.matrix);
   }
   for (let i = 0; i < trees.length; i++) {
     const t = trees[i];
-    dummy.position.set(t.x, t.s * 0.9, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.set(1, t.s * 1.8, 1);
+    const tx = t.x + roadOff(t.z);
+    dummy.position.set(tx, t.s * 0.9, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.set(1, t.s * 1.8, 1);
     dummy.updateMatrix(); trunkMesh.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(t.x, t.s * 1.9 + t.s * 1.4, t.z); dummy.scale.set(t.s * 1.35, t.s * 3.4, t.s * 1.35);
+    dummy.position.set(tx, t.s * 1.9 + t.s * 1.4, t.z); dummy.scale.set(t.s * 1.35, t.s * 3.4, t.s * 1.35);
     dummy.updateMatrix(); leafMesh.setMatrixAt(i, dummy.matrix);
   }
   for (let i = 0; i < poles.length; i++) {
     const p = poles[i];
-    dummy.position.set(p.x, 4, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    const px = p.x + roadOff(p.z);
+    dummy.position.set(px, 4, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
     dummy.updateMatrix(); poleMesh.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(p.x - Math.sign(p.x) * 0.8, 7.9, p.z);
+    dummy.position.set(px - Math.sign(p.x) * 0.8, 7.9, p.z);
     dummy.updateMatrix(); armMesh.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(p.x - Math.sign(p.x) * 1.55, 7.8, p.z);
+    dummy.position.set(px - Math.sign(p.x) * 1.55, 7.8, p.z);
     dummy.updateMatrix(); lampMesh.setMatrixAt(i, dummy.matrix);
   }
   postMesh.instanceMatrix.needsUpdate = true;
@@ -452,7 +487,7 @@ for (let i = 0; i < BLD_N; i++) {
 function drawBuildings() {
   for (let i = 0; i < blds.length; i++) {
     const b = blds[i];
-    dummy.position.set(b.x, b.h / 2, b.z);
+    dummy.position.set(b.x + roadOff(b.z), b.h / 2, b.z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(b.w, b.h, b.d);
     dummy.updateMatrix();
@@ -1192,16 +1227,21 @@ function frame(now) {
 
   rTex.offset.y = (G.dist / TILE_M) % 1;
 
+  distNow = G.dist;
   const dz = G.v * dt;
   for (const p of posts) { p.z += dz; if (p.z > 30) p.z -= SCEN_LEN; }
   for (const t of trees) { t.z += dz; if (t.z > 30) t.z -= SCEN_LEN; }
   for (const p of poles) { p.z += dz; if (p.z > 30) p.z -= SCEN_LEN; }
   for (const b of blds) { b.z += dz; if (b.z > 40) b.z -= SCEN_LEN; }
+  for (const r of rails) { r.z += dz; if (r.z > 12) r.z -= RAIL_N * RAIL_SEG; }
+  bendRoad();
   drawScenery();
   drawBuildings();
+  drawRails();
 
   // the rival runs his own pace, in his own lane
   RIVAL.position.z += (G.v - RIVAL.userData.v) * dt;
+  RIVAL.position.x = laneX(RIVAL.userData.lane) + roadOff(RIVAL.position.z);
   if (G.running && !G.finished) G.rivalDist += RIVAL.userData.v * dt;
   if (RIVAL.position.z > 18) { RIVAL.position.z = -240 - Math.random() * 60; }
 
@@ -1209,6 +1249,7 @@ function frame(now) {
   // oncoming: they come at him, so the closing speed is his plus theirs
   for (const c of oncoming) {
     c.position.z += (G.v + c.userData.v) * dt;
+    c.position.x = laneX(c.userData.lane) + roadOff(c.position.z);
     if (c.position.z > 30) {
       c.position.z = -420 - Math.random() * 260;
       const lane = Math.random() < 0.5 ? 0 : 1;
@@ -1220,6 +1261,7 @@ function frame(now) {
   for (const c of cars) {
     const rel = G.v - c.userData.v;
     c.position.z += rel * dt;
+    c.position.x = laneX(c.userData.lane) + roadOff(c.position.z);
     if (c.position.z > 26) { spawnCar(c, -420 - Math.random() * 180); continue; }
     if (c.position.z < -620) { spawnCar(c, -40 - Math.random() * 60); continue; }
     if (Math.abs(c.position.z) < c.userData.L / 2 + 0.9 &&
@@ -1303,7 +1345,7 @@ document.getElementById('go').addEventListener('click', () => {
 drawTFT(0, 1, IDLE, 0);
 requestAnimationFrame(frame);
 window.MOTO3D = {
-  G, IN, CAM, camera, scene, shift, renderer, cockpit: cock, bike,
+  G, IN, CAM, camera, scene, shift, renderer, cockpit: cock, bike, roadGeo, roadOff,
   redraw() { updateHUD(); drawTFT(Math.round(G.v * 3.6), G.gear, G.rpm, G.throttle); },
   step(dt, n) {
     G.throttle = IN.throttle; G.brakeF = IN.front; G.brakeR = IN.rear;
