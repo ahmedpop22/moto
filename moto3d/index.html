@@ -901,9 +901,9 @@ function physics(dt) {
 
   // ---- speed wobble: the front goes light at speed and starts to shake ----
   const frontLight = clamp(1 - G.fz * 1.6, 0, 1) * clamp((G.v - 34) / 26, 0, 1);
-  const excite = frontLight * (0.55 + Math.abs(G.bump) * 2.2) * (0.6 + 0.4 * Math.random());
-  G.wobV += (Math.random() - 0.5) * excite * 26 * dt;
-  const calm = 3.2 + (1 - G.throttle) * 5.0 + G.brakeF * 7.0;   // easing off or braking settles it
+  const excite = frontLight * (0.55 + Math.abs(G.bump) * 2.2) * (1 + Math.abs(G.wob) * 4.5);
+  G.wobV += (Math.random() - 0.5) * excite * 44 * dt;
+  const calm = 2.6 + (1 - G.throttle) * 6.0 + G.brakeF * 9.0;   // easing off or braking settles it
   G.wobV -= G.wob * 42 * dt + G.wobV * calm * dt;
   G.wob = clamp(G.wob + G.wobV * dt, -0.55, 0.55);
   if (Math.abs(G.wob) > 0.42) {
