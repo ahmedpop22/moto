@@ -796,7 +796,7 @@ function clutchEngagement() {
 }
 // auto clutch: it rides the friction zone itself, throttle = bite, speed = locked
 function autoEngagement(v) {
-  const bite = clamp(G.throttle * 2.1, 0, 1) * 0.9;
+  const bite = clamp(G.throttle * 0.58, 0, 0.5);   // it slips at a standstill, so opening the gas pulls away instead of stalling
   return clamp(Math.max(bite, clamp(v / 3.4, 0, 1)), 0, 1);
 }
 function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
