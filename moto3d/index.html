@@ -266,6 +266,7 @@ body.fp #aids{bottom:20vmin}
     <div class="tg" id="tgCam">كاميرا</div>
     <div class="tg" id="tgSteer">توجيه: سحب</div>
     <div class="tg" id="tgClutch">كلتش يدوي</div>
+    <div class="tg" id="tgWx">جو: نهار</div>
     <div class="tg" id="tgRestart">إعادة</div>
   </div>
   <div id="ign">
@@ -322,12 +323,14 @@ camera.position.set(0, 1.16, 0);
 camera.rotation.order = 'YXZ';
 
 /* ---------- lights ---------- */
-scene.add(new THREE.HemisphereLight(0xcfe4f6, 0x3d4a30, 1.05));
+const hemi = new THREE.HemisphereLight(0xcfe4f6, 0x3d4a30, 1.05);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff2d8, 1.0);
 sun.position.set(18, 26, -30);
 scene.add(sun);
 
 /* ---------- sky ---------- */
+let skyMesh = null;
 (function sky() {
   const c = document.createElement('canvas'); c.width = 4; c.height = 256;
   const g = c.getContext('2d');
@@ -342,6 +345,7 @@ scene.add(sun);
   const m = new THREE.Mesh(new THREE.SphereGeometry(700, 24, 16),
     new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false }));
   scene.add(m);
+  skyMesh = m;
 })();
 
 /* ---------- ground ---------- */
@@ -676,6 +680,77 @@ for (const s of [-1, 1]) {
 }
 
 
+
+/* ---------- weather: rain that cuts grip, night with headlights ---------- */
+const WX = { mode: 0, rain: 0, night: 0 };     // 0 day, 1 rain, 2 night, 3 night rain
+const WX_NAME = ['نهار', 'مطر', 'ليل', 'ليل مطر'];
+// headlight: a real spot in front of the bike plus a soft cone you can see
+const headLamp = new THREE.SpotLight(0xfff1cc, 0, 90, 0.62, 0.45, 1.1);
+headLamp.position.set(0, 0.95, -1.15);
+const headTarget = new THREE.Object3D(); headTarget.position.set(0, 0.15, -55);
+scene.add(headTarget); headLamp.target = headTarget; scene.add(headLamp);
+const beamMat = new THREE.MeshBasicMaterial({ color: 0xffe9b8, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const beam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 22, 18, 1, true), beamMat);
+beam.rotation.x = Math.PI / 2; beam.position.set(0, 0.55, -12);
+scene.add(beam);
+// rain: streaks that fall past him
+const RAIN_N = 900;
+const rainGeo = new THREE.BufferGeometry();
+const rainPos = new Float32Array(RAIN_N * 6);
+for (let i = 0; i < RAIN_N; i++) {
+  const x = (Math.random() - 0.5) * 34, y = Math.random() * 22, z = -Math.random() * 60;
+  rainPos[i * 6] = x; rainPos[i * 6 + 1] = y; rainPos[i * 6 + 2] = z;
+  rainPos[i * 6 + 3] = x + 0.10; rainPos[i * 6 + 4] = y - 0.85; rainPos[i * 6 + 5] = z + 0.05;
+}
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainMat = new THREE.LineBasicMaterial({ color: 0xbcd6ee, transparent: true, opacity: 0 });
+const rainMesh = new THREE.LineSegments(rainGeo, rainMat);
+rainMesh.frustumCulled = false; rainMesh.visible = false;
+scene.add(rainMesh);
+
+function applyWeather() {
+  const night = WX.mode >= 2, rain = WX.mode === 1 || WX.mode === 3;
+  WX.night = night ? 1 : 0; WX.rain = rain ? 1 : 0;
+  if (skyMesh) skyMesh.material.color.setHex(night ? 0x141c2b : 0xffffff);
+  scene.fog.color.setHex(night ? (rain ? 0x080d15 : 0x0d1420) : (rain ? 0x8e9eae : 0xb9d2e6));
+  scene.fog.near = rain ? 45 : (night ? 55 : 90);
+  scene.fog.far = rain ? 250 : (night ? 300 : 420);
+  hemi.intensity = night ? (rain ? 0.20 : 0.26) : (rain ? 0.72 : 1.05);
+  hemi.color.setHex(night ? 0x39507a : 0xcfe4f6);
+  hemi.groundColor.setHex(night ? 0x121820 : 0x3d4a30);
+  sun.intensity = night ? 0.10 : (rain ? 0.52 : 1.0);
+  sun.color.setHex(night ? 0x9fb8ff : 0xfff2d8);
+  headLamp.intensity = night ? 2.1 : 0;
+  beamMat.opacity = night ? 0.10 : 0;
+  beam.visible = !!night;
+  rainMat.opacity = rain ? 0.42 : 0;
+  rainMesh.visible = !!rain;
+  const roadMesh = scene.children.find(o => o.isMesh && o.geometry === roadGeo);
+  if (roadMesh && roadMesh.material) {
+    roadMesh.material.color.setHex(rain ? 0x7f8a97 : 0xffffff);
+  }
+  const g = document.getElementById('tgWx');
+  if (g) { g.textContent = 'جو: ' + WX_NAME[WX.mode]; g.classList.toggle('on', WX.mode !== 0); }
+}
+function stepRain(dt) {
+  if (!rainMesh.visible) return;
+  const p = rainGeo.attributes.position.array;
+  const fall = 26 * dt, drift = G.v * dt * 0.9;
+  for (let i = 0; i < RAIN_N; i++) {
+    const o = i * 6;
+    p[o + 1] -= fall; p[o + 4] -= fall;
+    p[o + 2] += drift; p[o + 5] += drift;
+    if (p[o + 1] < -1.5) {
+      const x = (Math.random() - 0.5) * 34, z = -Math.random() * 60;
+      p[o] = x; p[o + 1] = 20 + Math.random() * 4; p[o + 2] = z;
+      p[o + 3] = x + 0.10; p[o + 4] = p[o + 1] - 0.85; p[o + 5] = z + 0.05;
+    }
+    if (p[o + 2] > 3) { p[o + 2] -= 62; p[o + 5] -= 62; }
+  }
+  rainGeo.attributes.position.needsUpdate = true;
+}
+
 /* ---------- the bike's instrument screen (TFT between the bars) ---------- */
 const tftCv = document.createElement('canvas');
 tftCv.width = 512; tftCv.height = 300;
@@ -1005,7 +1080,7 @@ function physics(dt) {
   // ---- rider aids, each one felt ----
   const A = G.aids;
   // traction control: the rear tyre can only take so much before it spins
-  const gripLimit = 7.4 - 1.6 * Math.abs(G.leanN);
+  const gripLimit = (7.4 - 1.6 * Math.abs(G.leanN)) * (1 - 0.34 * WX.rain);
   G.spin = clamp((drive - gripLimit) / 6, 0, 1);
   G.tcCut = 0;
   if (A.tc > 0) {
@@ -1022,7 +1097,7 @@ function physics(dt) {
   let a = drive - 0.00042 * v * v - 0.22;
   if (G.brakeF > 0 && G.wheelie < 0.35) {
     // ABS: with it off a locked front is stronger but it stops steering
-    a -= G.brakeF * (A.abs > 0 ? 10.4 : 12.4);
+    a -= G.brakeF * (A.abs > 0 ? 10.4 : 12.4) * (1 - 0.34 * WX.rain);
   }
   if (G.brakeR > 0) a -= G.brakeR * 4.6;
   G.v = Math.max(0, v + a * dt);
@@ -1034,7 +1109,7 @@ function physics(dt) {
   G.steer += (clamp(G.steerIn, -1, 1) - G.steer) * Math.min(1, dt * 8.0);
   const locked = A.abs === 0 && G.brakeF > 0.72 && G.v > 14;   // locked front, no ABS
   const grip = (G.wheelie > 0.6 ? 0.30 : 1) * (locked ? 0.35 : 1);
-  const latMax = 6.6 / (1 + v * 0.055) * grip;
+  const latMax = 6.6 / (1 + v * 0.055) * grip * (1 - 0.30 * WX.rain);
   const latV = G.steer * latMax;
   G.x += latV * dt;
   const edge = ROAD_W / 2 - 0.85;
@@ -1323,6 +1398,14 @@ for (const k of ['tc', 'abs', 'wc']) {
   });
 }
 paintAids();
+const tgWx = document.getElementById('tgWx');
+tgWx.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  WX.mode = (WX.mode + 1) % 4;
+  applyWeather();
+  SND.burst(200, 0.07, 0.12);
+  toast(WX.mode === 0 ? 'الجو صافي' : WX.mode === 1 ? 'بتمطر — الأرض زلقة' : WX.mode === 2 ? 'ليل — شغّل الفانوس' : 'ليل ومطر');
+});
 document.getElementById('tgRestart').addEventListener('pointerdown', e => {
   e.preventDefault();
   G.v = 0; G.gear = 1; G.rpm = IDLE; G.dist = 0; G.lane = 1; G.x = 0; G.steer = 0; G.steerIn = 0; G.leanN = 0;
@@ -1591,6 +1674,7 @@ function frame(now) {
   if (tftT > 0.09) { tftT = 0; drawTFT(Math.round(G.v * 3.6), G.gear, G.rpm, G.throttle); }
   phT += dt;
   if (phT > 0.14) { phT = 0; drawPhone(); }
+  stepRain(dt);
 
   SND.update(G.rpm, G.throttle, G.v);
   updateHUD();
@@ -1626,6 +1710,7 @@ function crank() {
   setTimeout(() => SND.burst(74, 0.22, 0.34), 350);
   setTimeout(() => {
     G.engine = 1; G.rpm = IDLE; G.stall = 0; G.stallT = 0;
+    G.clutch = 1; document.getElementById('clKnob').style.bottom = '52%';   // lever in, like a real cold start
     SND.burst(110, 0.34, 0.26);
     ignEl.classList.add('gone');
     toast('دار — امشي بالراحة');
@@ -1653,9 +1738,10 @@ document.getElementById('go').addEventListener('click', () => {
 });
 drawTFT(0, 1, IDLE, 0);
 drawPhone();
+applyWeather();
 requestAnimationFrame(frame);
 window.MOTO3D = {
-  G, IN, CAM, camera, scene, shift, renderer, cockpit: cock, bike, roadGeo, roadOff,
+  G, IN, CAM, WX, applyWeather, camera, scene, shift, renderer, cockpit: cock, bike, roadGeo, roadOff,
   redraw() { updateHUD(); drawTFT(Math.round(G.v * 3.6), G.gear, G.rpm, G.throttle); },
   step(dt, n) {
     G.throttle = IN.throttle; G.brakeF = IN.front; G.brakeR = IN.rear;
