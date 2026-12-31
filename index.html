@@ -21,24 +21,32 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 .pad.on{transform:scale(.94)}
 #throttle{width:24vmin;height:24vmin;right:3vmin;bottom:3vmin;font-size:4.2vmin;border-color:rgba(110,225,140,.45)}
 #throttle.on{background:rgba(40,180,88,.78);border-color:#a6ffbe}
-#clutchTrack{position:absolute;left:2.5vmin;bottom:4vmin;width:14vmin;height:44vmin;pointer-events:auto;
+#frontBrake{width:21vmin;height:21vmin;left:3vmin;bottom:3vmin;font-size:3.4vmin;border-color:rgba(230,110,90,.45)}
+#frontBrake.on{background:rgba(200,60,50,.80);border-color:#ff9f96}
+#rearBrake{width:14vmin;height:14vmin;left:25.5vmin;bottom:4vmin;font-size:2.8vmin}
+#rearBrake.on{background:rgba(170,60,140,.80);border-color:#ffa6e2}
+#clutchTrack{position:absolute;left:4.5vmin;bottom:26vmin;width:12vmin;height:27vmin;pointer-events:auto;
   border-radius:6vmin;background:rgba(14,17,24,.52);border:2px solid rgba(110,170,255,.40);
   box-shadow:0 2px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden;touch-action:none}
 #clutchBite{position:absolute;left:0;right:0;background:rgba(80,150,255,.22);border-top:1px solid rgba(150,200,255,.55);border-bottom:1px solid rgba(150,200,255,.55)}
-#clutchKnob{position:absolute;left:6%;right:6%;height:7%;border-radius:3vmin;background:#3f8cff;
-  box-shadow:0 0 10px rgba(63,140,255,.65);transition:background .08s}
+#clutchKnob{position:absolute;left:6%;right:6%;height:9%;border-radius:3vmin;background:#3f8cff;
+  box-shadow:0 0 10px rgba(63,140,255,.65)}
 #clutchKnob.grab{background:#9fc8ff}
-#clutchWord{position:absolute;left:0;right:0;bottom:1.4vmin;text-align:center;font-size:2.5vmin;font-weight:800;color:#8fb2dc;opacity:.9}
-#clutchWord2{position:absolute;left:0;right:0;top:1.4vmin;text-align:center;font-size:2.5vmin;font-weight:800;color:#8fb2dc;opacity:.9}
-#frontBrake{width:15vmin;height:15vmin;left:17vmin;bottom:4vmin;font-size:2.9vmin}
-#frontBrake.on{background:rgba(200,60,50,.80);border-color:#ff9f96}
-#rearBrake{width:15vmin;height:15vmin;left:17vmin;bottom:21vmin;font-size:2.9vmin}
-#rearBrake.on{background:rgba(170,60,140,.80);border-color:#ffa6e2}
-.gear{width:14vmin;height:14vmin;font-size:5vmin;border-radius:26%}
-#gearUp{right:3vmin;bottom:29vmin}
-#gearDown{right:19vmin;bottom:24vmin}
-#gearUp.on,#gearDown.on{background:rgba(240,170,50,.85);border-color:#ffe0a0}
-#startBtn{width:21vmin;height:21vmin;left:50%;bottom:6vmin;transform:translateX(-50%);font-size:3.6vmin;
+#clutchWord{position:absolute;left:0;right:0;bottom:2.6vmin;text-align:center;font-size:2.3vmin;font-weight:800;color:#8fb2dc;opacity:.9}
+#clutchWord2{position:absolute;left:0;right:0;top:2.4vmin;text-align:center;font-size:2.3vmin;font-weight:800;color:#8fb2dc;opacity:.9}
+#gearCluster{position:absolute;left:50%;bottom:3vmin;transform:translateX(-50%);display:flex;align-items:center;gap:2.5vmin;pointer-events:none;direction:ltr}
+.gbtn{position:relative;width:12vmin;height:12vmin;font-size:5vmin;border-radius:26%;pointer-events:auto}
+.gbtn.on{background:rgba(240,170,50,.85);border-color:#ffe0a0}
+#gearBox{min-width:15vmin;height:15vmin;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border-radius:14%;background:rgba(10,14,22,.62);border:2px solid rgba(255,255,255,.18);color:#eef2fa}
+#gearBox b{font-size:6.4vmin;font-weight:900;line-height:1}
+#gearBox i{font-style:normal;font-size:2.2vmin;color:#7d8ba4;margin-top:-.4vmin}
+#sideBtns{position:absolute;right:1.6vmin;bottom:29vmin;display:flex;flex-direction:column;gap:1.4vmin;pointer-events:auto}
+.sbtn{width:15vmin;height:6.4vmin;display:flex;align-items:center;justify-content:center;border-radius:1.6vmin;
+  background:rgba(14,17,24,.55);border:1.5px solid rgba(255,255,255,.18);color:#c8d2e2;font-size:2.4vmin;font-weight:800}
+.sbtn.on{background:rgba(70,140,240,.65);border-color:#a9cdff;color:#fff}
+.sbtn.act{background:rgba(240,170,50,.55);border-color:#ffe0a0;color:#fff}
+#startBtn{width:21vmin;height:21vmin;left:50%;bottom:24vmin;transform:translateX(-50%);font-size:3.6vmin;
   background:rgba(190,40,40,.82);border-color:#ff9a9a;display:none}
 #startBtn.show{display:flex}
 #startBtn.on{background:rgba(255,80,70,.95);transform:translateX(-50%) scale(.94)}
@@ -58,22 +66,42 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
   background:linear-gradient(180deg,#ffd479,#f59a2e);box-shadow:0 8px 26px rgba(245,154,46,.32);font-family:inherit}
 #go:active{transform:scale(.97)}
 #boot.gone{display:none}
+@media (orientation: portrait){
+  #rearBrake{left:25.5vmin;bottom:20vmin}
+  #clutchTrack{left:3vmin;bottom:28vmin;width:12vmin;height:23vmin}
+  #sideBtns{bottom:33vmin}
+  .sbtn{width:19vmin;height:7vmin;font-size:2.9vmin}
+  #gearCluster{gap:1.8vmin}
+  .gbtn{width:11vmin;height:11vmin;font-size:4.6vmin}
+  #gearBox{min-width:13vmin;height:13vmin}
+  #gearBox b{font-size:5.6vmin}
+}
 </style>
 </head>
 <body>
 <canvas id="game"></canvas>
 <div id="ui">
   <div class="pad" id="throttle">بنزين</div>
+  <div class="pad" id="frontBrake">فرامل<small>قدام</small></div>
+  <div class="pad" id="rearBrake">فرامل<small>ورا</small></div>
   <div id="clutchTrack">
     <div id="clutchBite"></div>
     <div id="clutchKnob"></div>
     <div id="clutchWord2">مفصول</div>
     <div id="clutchWord">معشق</div>
   </div>
-  <div class="pad" id="frontBrake">فرامل<small>قدام</small></div>
-  <div class="pad" id="rearBrake">فرامل<small>ورا</small></div>
-  <div class="pad gear" id="gearUp">▲</div>
-  <div class="pad gear" id="gearDown">▼</div>
+  <div id="gearCluster">
+    <div class="pad gbtn" id="gearDown">▼</div>
+    <div id="gearBox"><b id="gearNum">N</b><i>GEAR</i></div>
+    <div class="pad gbtn" id="gearUp">▲</div>
+  </div>
+  <div id="sideBtns">
+    <div class="sbtn" id="btnAbs">ABS</div>
+    <div class="sbtn" id="btnTc">TC</div>
+    <div class="sbtn" id="btnCam">كاميرا</div>
+    <div class="sbtn" id="btnRestart">إعادة</div>
+    <div class="sbtn" id="btnBack">رجوع</div>
+  </div>
   <div class="pad" id="startBtn">تشغيل</div>
   <div id="hint"></div>
   <div id="toast"></div>
@@ -113,7 +141,7 @@ const L = { horizon: 0, roadY: 0, bikeX: 0 };
 function layout() {
   L.horizon = Math.round(VH * 0.575);
   L.roadY = Math.round(VH * 0.765);
-  L.bikeX = Math.round(VW * 0.34);
+  L.bikeX = Math.round(VW * (VW > VH ? 0.40 : 0.34));
 }
 
 /* ---------- input ---------- */
@@ -166,6 +194,29 @@ const tapPad = (id, fn) => {
 tapPad('gearUp', () => shift(1));
 tapPad('gearDown', () => shift(-1));
 tapPad('startBtn', () => tryStart());
+
+function restartBike() {
+  resetBike();
+  G.lever = 0;
+  G.starterT = 0.65;
+  SND.starter();
+  hint('من الأول تاني', 1200);
+}
+function toggleBtn(id, fn) {
+  const el = document.getElementById(id);
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); fn(el); });
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  return el;
+}
+const btnAbs = toggleBtn('btnAbs', (el) => { G.abs = !G.abs; el.classList.toggle('on', G.abs); hint(G.abs ? 'ABS شغال' : 'ABS مقفول', 900); });
+const btnTc = toggleBtn('btnTc', (el) => { G.tc = !G.tc; el.classList.toggle('on', G.tc); hint(G.tc ? 'تراكشن شغال' : 'تراكشن مقفول', 900); });
+const btnCam = toggleBtn('btnCam', (el) => { G.zoom = G.zoom === 1 ? 1.3 : 1; el.classList.toggle('on', G.zoom !== 1); });
+toggleBtn('btnRestart', () => restartBike());
+toggleBtn('btnBack', () => {
+  restartBike();
+  document.getElementById('boot').classList.remove('gone');
+});
+btnAbs.classList.add('on');
 
 addEventListener('keydown', (e) => {
   if (e.repeat) { e.preventDefault(); return; }
@@ -268,7 +319,7 @@ const G = {
   accel: 0, rpm: 0, slip: 0, throttleSmooth: 0, boost: 0, Fx: 0, locked: false,
   angRear: 0, angFront: 0, shake: 0, topSpeed: 0, lastShiftT: -99,
   launchT: -1, best0to100: null, t0to100: null, perfect: 0, badShifts: 0, stalls: 0,
-  judder: 0, bite: 0, wasLocked: false, rpmClutch: 0,
+  judder: 0, bite: 0, wasLocked: false, rpmClutch: 0, abs: true, tc: false, zoom: 1,
   rpmJump: 0,
 };
 const RPM = (w) => w * 60 / (2 * Math.PI);
@@ -371,6 +422,7 @@ function physStep(dt) {
     const gov = clamp((P.idle + 150 - rpm) / 420, 0, 0.15);
     th = Math.max(th, gov);
     Te = torqueAt(rpm) * th * (G.boost > 0 ? 1.09 : 1);
+    if (G.tc && G.slip > 0.22 && G.v < 40) Te *= 0.25;
     if (fuelCut) Te = -5;
     Te -= 2.0 + rpm * 0.0009 + (1 - th) * rpm * 0.0022;
     if (G.shiftT > 0) Te -= 3 + rpm * 0.0008;
@@ -397,7 +449,7 @@ function physStep(dt) {
 
   /* ---- brakes ---- */
   const rearBrakeT = IN.rear ? P.rearBrakeMax : 0;
-  const frontBrakeF = IN.front ? Math.min(P.frontBrakeMax, Nf * P.mu * 1.02) : 0;
+  const frontBrakeF = IN.front ? Math.min(P.frontBrakeMax, Nf * P.mu * (G.abs ? 0.82 : 1.02)) : 0;
   const Tres = rearBrakeT * (G.wRear >= 0 ? 1 : -1) + tireTorque;
 
   /* ---- clutch / drivetrain ---- */
@@ -1104,17 +1156,11 @@ function drawBike() {
 const HUD = { x: 6, y: 6, w: 0, h: 122 };
 function drawHUD() {
   const rpm = G.rpm;
-  HUD.w = VW - 12;
-  ctx.globalAlpha = 0.60;
-  px(HUD.x, HUD.y, HUD.w, HUD.h, '#060910');
-  ctx.globalAlpha = 1;
-  px(HUD.x, HUD.y, HUD.w, 1, '#2a3346');
-  px(HUD.x, HUD.y + HUD.h - 1, HUD.w, 1, '#2a3346');
-  px(HUD.x, HUD.y, 1, HUD.h, '#2a3346');
-  px(HUD.x + HUD.w - 1, HUD.y, 1, HUD.h, '#2a3346');
+  const PH = clamp(Math.round(Math.min(VW * 0.28, VH * 0.30)), 44, 110);
+  const R = Math.round(PH * 0.34);
+  const cx = 10 + R + 3, cy = 10 + R + 3;
 
   /* ---- tachometer ---- */
-  const cx = 50, cy = 54, R = 27;
   fdisc(ctx, cx, cy, R + 3, '#0b0f18');
   fring(ctx, cx, cy, R + 3, R + 1, '#39445c');
   const a0 = 145 * Math.PI / 180, a1 = 395 * Math.PI / 180;
@@ -1128,66 +1174,58 @@ function drawHUD() {
   }
   for (let r = 0; r <= 11000; r += 1000) {
     const a = ang(r), maj = (r % 2000 === 0);
-    const r1 = R - 2, r2 = R - (maj ? 8 : 5);
+    const r1 = R - 2, r2 = R - (maj ? Math.round(R * 0.3) : Math.round(R * 0.19));
     fl(ctx, cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, cx + Math.cos(a) * r2, cy + Math.sin(a) * r2, maj ? '#8e99b0' : '#4c5670');
   }
   const na = ang(clamp(rpm, 0, 11000));
-  const nx = cx + Math.cos(na) * (R - 5), ny = cy + Math.sin(na) * (R - 5);
+  const nx = cx + Math.cos(na) * (R - 4), ny = cy + Math.sin(na) * (R - 4);
   fl(ctx, cx, cy, nx, ny, '#ff5a3c');
   fl(ctx, cx + 1, cy, nx + 1, ny, '#ff8a6a');
   fdisc(ctx, cx, cy, 3, '#2b3448');
   fdisc(ctx, cx, cy, 2, '#8e99b0');
-  text('RPM', cx, cy + 15, 6, '#6f7c96', 'center');
-
-  /* ---- gear ---- */
-  const gx = VW - 56, gy = 11, gw = 44, gh = 42;
-  px(gx, gy, gw, gh, '#0d1220');
-  px(gx, gy, gw, 1, '#39445c'); px(gx, gy + gh - 1, gw, 1, '#39445c');
-  px(gx, gy, 1, gh, '#39445c'); px(gx + gw - 1, gy, 1, gh, '#39445c');
-  text('GEAR', gx + gw / 2, gy + 9, 6, '#6f7c96', 'center');
-  const gtxt = G.gear === 0 ? 'N' : String(G.gear);
-  text(gtxt, gx + gw / 2, gy + 38, 28, G.gear === 0 ? '#ffd479' : '#eef2fa', 'center');
 
   /* ---- speed ---- */
   const kmh = Math.round(G.v * 3.6);
-  text(String(kmh), VW - 12, gy + gh + 24, 23, '#eef2fa', 'right');
-  text('KM/H', VW - 12, gy + gh + 32, 6, '#6f7c96', 'right');
+  const fs = Math.round(PH * 0.32);
+  text(String(kmh), VW - 8, 6 + fs, fs, '#eef2fa', 'right');
+  text('KM/H', VW - 8, 6 + fs + Math.round(PH * 0.11), Math.round(PH * 0.09), '#6f7c96', 'right');
 
   /* ---- shift lights ---- */
   const lights = [0.72, 0.80, 0.87, 0.93, 0.98];
-  const lw = 6, gap = 3, total = lights.length * lw + (lights.length - 1) * gap;
-  let lx = Math.round(VW / 2 - total / 2) + 6;
+  const lw = Math.max(4, Math.round(PH * 0.06)), gap = Math.max(2, Math.round(PH * 0.025));
+  const total = lights.length * lw + (lights.length - 1) * gap;
+  let lx = Math.round(VW / 2 - total / 2);
   const flash = rpm > P.redline * 0.97 && (Math.floor(G.time * 12) % 2 === 0);
   for (let i = 0; i < lights.length; i++) {
     const on = rpm > P.redline * lights[i];
     const col = on ? (i >= 4 ? (flash ? '#ff3b30' : '#8e1f18') : (i >= 3 ? '#ffb020' : '#39d97a')) : '#1b2130';
-    px(lx + i * (lw + gap), 12, lw, 5, col);
+    px(lx + i * (lw + gap), 8, lw, Math.max(3, Math.round(PH * 0.05)), col);
   }
 
-  /* ---- clutch / throttle bars ---- */
-  text('CLU', HUD.x + 8, 92, 6, '#5d7fae', 'left');
-  px(HUD.x + 22, 87, 58, 5, '#141a26');
-  px(HUD.x + 22 + Math.round(58 * BITE_CLOSED), 87, Math.round(58 * (BITE_OPEN - BITE_CLOSED)), 5, '#101d33');
-  px(HUD.x + 22, 87, Math.round(58 * G.lever), 5, '#3f8cff');
-  px(HUD.x + 22 + Math.round(58 * BITE_OPEN), 86, 1, 7, '#5f7fa8');
-  px(HUD.x + 22 + Math.round(58 * BITE_CLOSED), 86, 1, 7, '#5f7fa8');
-  if (G.bite > 0) { ctx.globalAlpha = G.bite * 0.75; px(HUD.x + 22, 87, 58, 5, '#cfe3ff'); ctx.globalAlpha = 1; }
-  text('GAS', HUD.x + 8, 102, 6, '#4f9c6d', 'left');
-  px(HUD.x + 22, 97, 58, 5, '#141a26');
-  px(HUD.x + 22, 97, Math.round(58 * G.throttleSmooth), 5, '#2fc46a');
+  /* ---- clutch + throttle bars under the tach ---- */
+  const bw = Math.round(PH * 0.95);
+  const by = cy + R + 8;
+  px(HUD.x + 4, by, bw, 4, '#141a26');
+  px(HUD.x + 4 + Math.round(bw * BITE_CLOSED), by, Math.round(bw * (BITE_OPEN - BITE_CLOSED)), 4, '#101d33');
+  px(HUD.x + 4, by, Math.round(bw * G.lever), 4, '#3f8cff');
+  px(HUD.x + 4 + Math.round(bw * BITE_OPEN), by - 1, 1, 6, '#5f7fa8');
+  px(HUD.x + 4 + Math.round(bw * BITE_CLOSED), by - 1, 1, 6, '#5f7fa8');
+  if (G.bite > 0) { ctx.globalAlpha = G.bite * 0.75; px(HUD.x + 4, by, bw, 4, '#cfe3ff'); ctx.globalAlpha = 1; }
+  px(HUD.x + 4, by + 6, bw, 4, '#141a26');
+  px(HUD.x + 4, by + 6, Math.round(bw * G.throttleSmooth), 4, '#2fc46a');
 
-  /* ---- distance / times ---- */
-  text((G.dist / 1000).toFixed(2) + ' km', VW - 12, 103, 8, '#9fb0cc', 'right');
+  /* ---- distance + 0-100 ---- */
   const t100 = G.t0to100 != null ? G.t0to100.toFixed(1) + 's' : '--';
-  text('0-100 ' + t100, VW - 12, 114, 8, '#9fb0cc', 'right');
-  text('TOP ' + Math.round(G.topSpeed * 3.6), HUD.x + 8, 118, 7, '#5d6d88', 'left');
+  text((G.dist / 1000).toFixed(2) + ' km', VW - 8, 6 + fs + Math.round(PH * 0.24), Math.round(PH * 0.10), '#9fb0cc', 'right');
+  text('0-100 ' + t100, VW - 8, 6 + fs + Math.round(PH * 0.36), Math.round(PH * 0.09), '#9fb0cc', 'right');
 
-  /* ---- engine state ---- */
+  /* ---- state cues ---- */
   if (!G.engineOn && G.starterT <= 0) {
-    if (Math.floor(G.time * 3) % 2 === 0) text('OFF', cx + 18, cy + 12, 8, '#ff5a4a', 'center');
+    if (Math.floor(G.time * 3) % 2 === 0) text('OFF', cx, cy + Math.round(R * 0.55), Math.round(PH * 0.10), '#ff5a4a', 'center');
   }
-  if (G.starterT > 0) text('...', cx + 18, cy + 12, 8, '#ffd479', 'center');
-  if (G.slip > 0.14 && G.v < 26) text('SPIN', 112, 90, 7, '#ffb020', 'center');
+  if (G.starterT > 0) text('...', cx, cy + Math.round(R * 0.55), Math.round(PH * 0.10), '#ffd479', 'center');
+  if (G.slip > 0.14 && G.v < 26) text('SPIN', cx + R + Math.round(PH * 0.20), cy + Math.round(R * 0.2), Math.round(PH * 0.09), '#ffb020', 'center');
+  if (G.abs && IN.front) text('ABS', cx, cy + Math.round(R * 0.9), Math.round(PH * 0.08), '#7fb6ff', 'center');
 }
 
 /* ============================================================
@@ -1235,8 +1273,15 @@ function updateClutchUI() {
   const v = Math.round(G.lever * 93);
   if (v !== knobPct) { knobPct = v; knobEl.style.bottom = v + '%'; }
 }
+const gearNumEl = document.getElementById('gearNum');
+let gearShown = -1;
 function updateDOM() {
   updateClutchUI();
+  if (G.gear !== gearShown) {
+    gearShown = G.gear;
+    gearNumEl.textContent = G.gear === 0 ? 'N' : String(G.gear);
+    gearNumEl.style.color = G.gear === 0 ? '#ffd479' : '#eef2fa';
+  }
   const sb = PAD.startBtn;
   if (!sb) return;
   if (!G.engineOn && G.starterT <= 0) sb.classList.add('show'); else sb.classList.remove('show');
@@ -1258,12 +1303,18 @@ function frame(t) {
   spawnFX(dt);
   updateParticles(dt);
 
+  if (G.zoom !== 1) {
+    const zx = L.bikeX, zy = L.roadY - 40;
+    ctx.save();
+    ctx.translate(zx, zy); ctx.scale(G.zoom, G.zoom); ctx.translate(-zx, -zy);
+  }
   drawSky(); drawHills(); drawGround(); drawRoad();
   drawHeadlight();
   drawPuffs();
   drawBike();
   drawSmokes();
   drawForeground();
+  if (G.zoom !== 1) ctx.restore();
   drawHUD();
   updateDOM();
 }
