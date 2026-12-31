@@ -115,6 +115,19 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 .ctl{gap:.9vmin}
 .ctl .lbl{line-height:1.15;margin-bottom:.2vmin}
 
+/* ---------- first person: the cockpit is the dash, so the round gauge goes
+   and the touch controls drop clear of the bars, mirrors and screen ---------- */
+body.fp #gauge{display:none}
+body.fp .vtrack{width:9vmin;height:17vmin;border-radius:5vmin}
+body.fp .vlabel{font-size:1.6vmin}
+body.fp #clutchWrap{left:1.2vmin;bottom:1.4vmin}
+body.fp #thrWrap{right:1.2vmin;bottom:1.4vmin}
+body.fp #brakeWrap{left:50%;transform:translateX(-50%);bottom:1.4vmin;width:30vmin}
+body.fp .htrack{height:5vmin}
+body.fp #shifter{right:12.5vmin;bottom:1.4vmin;width:15vmin;height:15vmin}
+body.fp #shifter b{font-size:5.6vmin}
+body.fp #shifter .arrow{font-size:2.4vmin;padding:.4vmin 3.4vmin}
+body.fp #toggles{opacity:.92}
 /* ---------- reel 1 layout: sliders, gauge, shifter, toggles ---------- */
 #ui{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
 #topstrip{position:absolute;top:1.6vmin;left:0;right:0;display:flex;justify-content:center;gap:1.4vmin;direction:ltr}
@@ -1115,9 +1128,7 @@ for (const [id, dir] of [['shiftUp', 1], ['shiftDown', -1]]) {
 const tgCam = document.getElementById('tgCam');
 tgCam.addEventListener('pointerdown', e => {
   e.preventDefault();
-  CAM.mode = (CAM.mode + 1) % 3;
-  cock.visible = CAM.mode === 1;
-  tgCam.classList.toggle('on', CAM.mode !== 0);
+  setCam((CAM.mode + 1) % 3);
 });
 const tgWheel = document.getElementById('tgClutch');
 tgWheel.addEventListener('pointerdown', e => {
@@ -1199,7 +1210,7 @@ addEventListener('keydown', e => {
   if (k === 'z') { G.clutch = 0; document.getElementById('clKnob').style.bottom = '0%'; }
   if (k === 'd' || k === 'arrowright') G.steerIn = 1;
   if (k === 'a' || k === 'arrowleft') G.steerIn = -1;
-  if (k === 'c') { CAM.mode = (CAM.mode + 1) % 3; cock.visible = CAM.mode === 1; }
+  if (k === 'c') { setCam((CAM.mode + 1) % 3); }
 });
 addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
@@ -1256,8 +1267,14 @@ addEventListener('resize', resize);
 resize();
 
 const CAM = { mode: 1 };      // he rides from the saddle by default
-cock.visible = true;
-document.getElementById('tgCam').classList.add('on');
+function setCam(m) {
+  CAM.mode = m;
+  cock.visible = m === 1;
+  bike.visible = m !== 1;
+  document.body.classList.toggle('fp', m === 1);
+  document.getElementById('tgCam').classList.toggle('on', m !== 0);
+}
+setCam(1);
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
