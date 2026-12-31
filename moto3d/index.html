@@ -156,6 +156,19 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 .tg{background:rgba(10,14,20,.58);border:1px solid rgba(200,212,232,.30);border-radius:1.3vmin;
   color:#dfe6f2;font-size:1.8vmin;font-weight:800;padding:1vmin 1.2vmin;text-align:center;min-width:14vmin}
 .tg.on{background:rgba(70,140,240,.5);border-color:#a9cdff;color:#fff}
+
+#result{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+  background:rgba(4,6,10,.72);pointer-events:auto;z-index:9}
+#result.show{display:flex}
+.rcard{width:76vmin;max-width:520px;background:linear-gradient(180deg,rgba(20,27,38,.98),rgba(9,13,19,.98));
+  border:1.5px solid rgba(200,212,232,.30);border-radius:2.4vmin;padding:3.4vmin 3.6vmin;text-align:center;
+  box-shadow:0 18px 50px rgba(0,0,0,.7)}
+.rcard h2{font-size:5.2vmin;font-weight:900;color:#fff;margin-bottom:2.2vmin}
+.rrow{display:flex;justify-content:space-between;align-items:center;padding:1.3vmin 0;
+  border-bottom:1px solid rgba(200,212,232,.14);color:#9fb0c6;font-size:2.4vmin;font-weight:700}
+.rrow b{color:#fff;font-size:2.8vmin;font-weight:900}
+#resAgain{margin-top:2.8vmin;width:100%;padding:2.2vmin;border:0;border-radius:1.6vmin;font-size:3vmin;
+  font-weight:900;color:#0d1117;background:linear-gradient(180deg,#ffd479,#f59a2e);font-family:inherit}
 #ui::before{display:none}
 
 /* the instrument lives on the bike now (the reel's TFT), so his cluster is not duplicated on screen */
@@ -206,6 +219,15 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
   </div>
   <div id="hint"></div>
   <div id="toast"></div>
+  <div id="result">
+    <div class="rcard">
+      <h2 id="resTitle">خلصت</h2>
+      <div class="rrow"><span>الوقت</span><b id="resTime">0.0</b></div>
+      <div class="rrow"><span>المسافة</span><b id="resDist">0.00</b></div>
+      <div class="rrow"><span>المتسابق</span><b id="resRival">--</b></div>
+      <button id="resAgain">من جديد</button>
+    </div>
+  </div>
 </div>
 <div id="boot">
   <h1>موتوسيكل 3D</h1>
@@ -406,6 +428,37 @@ function drawScenery() {
   lampMesh.instanceMatrix.needsUpdate = true;
 }
 drawScenery();
+
+/* ---------- buildings on the verge ---------- */
+const BLD_N = 46;
+const bldMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+  new THREE.MeshLambertMaterial({ color: 0x8a8f9a }), Math.ceil(BLD_N / 2));
+const bldMesh2 = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+  new THREE.MeshLambertMaterial({ color: 0x6f7480 }), Math.ceil(BLD_N / 2));
+scene.add(bldMesh, bldMesh2);
+const blds = [];
+for (let i = 0; i < BLD_N; i++) {
+  const s2 = Math.random() < 0.5 ? 1 : -1;
+  blds.push({
+    x: s2 * (ROAD_W / 2 + 16 + Math.random() * 46),
+    z: -Math.random() * SCEN_LEN,
+    w: 8 + Math.random() * 16,
+    h: 7 + Math.random() * 26,
+    d: 8 + Math.random() * 16
+  });
+}
+function drawBuildings() {
+  for (let i = 0; i < blds.length; i++) {
+    const b = blds[i];
+    dummy.position.set(b.x, b.h / 2, b.z);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(b.w, b.h, b.d);
+    dummy.updateMatrix();
+    (i % 2 ? bldMesh : bldMesh2).setMatrixAt(i >> 1, dummy.matrix);
+  }
+  bldMesh.instanceMatrix.needsUpdate = true;
+  bldMesh2.instanceMatrix.needsUpdate = true;
+}
 
 /* ---------- distant hills ---------- */
 for (let i = 0; i < 7; i++) {
@@ -651,6 +704,7 @@ const G = {
   clutch: 0,            // 1 = fully pulled (disengaged)
   dist: 0, top: 0, best: 0,
   jolt: 0, flash: 0, crash: 0, lean: 0,
+  rivalDist: 0, finished: false, resultT: 0, won: false,
   wheelie: 0, stoppie: 0, running: false
 };
 const IN = { throttle: 0, front: 0, rear: 0 };
@@ -751,6 +805,7 @@ const tailLamp = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.07, 0.05),
 tailLamp.position.set(0, 0.94, 0.80); bike.add(tailLamp);
 // rider
 const jacketMat = new THREE.MeshLambertMaterial({ color: 0x2f4a72 });
+const RIDER = { arms: [], legs: [] };
 const torso = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.40, 0.22), jacketMat);
 torso.position.set(0, 1.20, 0.10); torso.rotation.x = 0.40; bike.add(torso);
 const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.135, 12, 10),
@@ -762,10 +817,29 @@ visor.position.set(0, 1.48, -0.26); bike.add(visor);
 for (const s of [-1, 1]) {
   const arm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.09, 0.42), jacketMat);
   arm.position.set(s * 0.19, 1.16, -0.28); arm.rotation.x = -0.30; bike.add(arm);
+  RIDER.arms.push(arm);
   const leg = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.42, 0.16), jacketMat);
   leg.position.set(s * 0.20, 0.86, 0.30); leg.rotation.x = -0.55; bike.add(leg);
+  RIDER.legs.push(leg);
   const boot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.10, 0.22), blackMat);
   boot.position.set(s * 0.22, 0.66, 0.14); bike.add(boot);
+}
+RIDER.torso = torso; RIDER.helmet = helmet; RIDER.visor = visor;
+RIDER.torsoY = torso.position.y; RIDER.helmetY = helmet.position.y; RIDER.helmetZ = helmet.position.z;
+RIDER.visorY = visor.position.y; RIDER.visorZ = visor.position.z;
+
+/* ---------- oncoming traffic (the other carriageway) ---------- */
+const ONC_N = 9;
+const oncoming = [];
+for (let i = 0; i < ONC_N; i++) {
+  const g = makeCar(Math.random() < 0.3);
+  g.rotation.y = Math.PI;
+  const lane = Math.random() < 0.5 ? 0 : 1;
+  g.userData.lane = lane;
+  g.userData.v = 16 + Math.random() * 10;
+  g.position.set(laneX(lane), 0, -60 - Math.random() * 520);
+  scene.add(g);
+  oncoming.push(g);
 }
 
 /* ---------- the rival ---------- */
@@ -971,11 +1045,26 @@ function frame(now) {
   for (const p of posts) { p.z += dz; if (p.z > 30) p.z -= SCEN_LEN; }
   for (const t of trees) { t.z += dz; if (t.z > 30) t.z -= SCEN_LEN; }
   for (const p of poles) { p.z += dz; if (p.z > 30) p.z -= SCEN_LEN; }
+  for (const b of blds) { b.z += dz; if (b.z > 40) b.z -= SCEN_LEN; }
   drawScenery();
+  drawBuildings();
 
   // the rival runs his own pace, in his own lane
   RIVAL.position.z += (G.v - RIVAL.userData.v) * dt;
+  if (G.running && !G.finished) G.rivalDist += RIVAL.userData.v * dt;
   if (RIVAL.position.z > 18) { RIVAL.position.z = -240 - Math.random() * 60; }
+
+
+  // oncoming: they come at him, so the closing speed is his plus theirs
+  for (const c of oncoming) {
+    c.position.z += (G.v + c.userData.v) * dt;
+    if (c.position.z > 30) {
+      c.position.z = -420 - Math.random() * 260;
+      const lane = Math.random() < 0.5 ? 0 : 1;
+      c.userData.lane = lane;
+      c.position.x = laneX(lane);
+    }
+  }
 
   for (const c of cars) {
     const rel = G.v - c.userData.v;
@@ -999,6 +1088,17 @@ function frame(now) {
   bike.rotation.x = -G.wheelie * 0.16 + G.stoppie * 0.05 + G.jolt * 0.05;
   rWheel.rotation.x += G.v * dt / 0.33;
   fWheel.rotation.x += G.v * dt / 0.33;
+  // the rider moves with the bike: tuck at speed, lean into the turn, sit up on a wheelie
+  const tuck = clamp(G.v / 88, 0, 1) * 0.30;
+  RIDER.torso.rotation.x = 0.40 + tuck + G.jolt * 0.16 - G.wheelie * 0.34;
+  RIDER.torso.rotation.z = -G.lean * 0.20;
+  RIDER.torso.position.y = RIDER.torsoY - tuck * 0.06;
+  RIDER.helmet.position.y = RIDER.helmetY - tuck * 0.05;
+  RIDER.helmet.position.z = RIDER.helmetZ - tuck * 0.10 + G.wheelie * 0.06;
+  RIDER.visor.position.y = RIDER.visorY - tuck * 0.05;
+  RIDER.visor.position.z = RIDER.visorZ - tuck * 0.10 + G.wheelie * 0.06;
+  for (const a of RIDER.arms) { a.rotation.x = -0.30 - tuck * 0.55 + G.wheelie * 0.30; a.position.y = 1.16 - tuck * 0.04; }
+  for (const l of RIDER.legs) { l.rotation.x = -0.55 + tuck * 0.18; }
 
   if (CAM.mode === 0) {
     const shake = Math.min(0.02, G.v / 92 * 0.02) + G.jolt * 0.02;
