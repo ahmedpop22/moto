@@ -118,15 +118,6 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 /* ---------- first person: the cockpit is the dash, so the round gauge goes
    and the touch controls drop clear of the bars, mirrors and screen ---------- */
 body.fp #gauge{display:none}
-body.fp .vtrack{width:9vmin;height:17vmin;border-radius:5vmin}
-body.fp .vlabel{font-size:1.6vmin}
-body.fp #clutchWrap{left:1.2vmin;bottom:1.4vmin}
-body.fp #thrWrap{right:1.2vmin;bottom:1.4vmin}
-body.fp #brakeWrap{left:50%;transform:translateX(-50%);bottom:1.4vmin;width:30vmin}
-body.fp .htrack{height:5vmin}
-body.fp #shifter{right:12.5vmin;bottom:1.4vmin;width:15vmin;height:15vmin}
-body.fp #shifter b{font-size:5.6vmin}
-body.fp #shifter .arrow{font-size:2.4vmin;padding:.4vmin 3.4vmin}
 body.fp #toggles{opacity:.92}
 /* ---------- rider aids strip, under the dash ---------- */
 #aids{position:absolute;left:50%;transform:translateX(-50%);bottom:26vmin;display:flex;gap:1.2vmin;
@@ -149,20 +140,31 @@ body.fp #aids{bottom:20vmin}
 .ts b{color:#fff;font-size:3.2vmin;font-weight:900;line-height:1.05}
 .ts i{color:#8b97ad;font-size:1.5vmin;font-weight:700;letter-spacing:.1em;font-style:normal}
 .vslider{position:absolute;bottom:24vmin;display:flex;flex-direction:column;align-items:center;gap:.8vmin;pointer-events:auto}
-#clutchWrap{left:2.6vmin;bottom:36vmin}
-#thrWrap{right:2.6vmin}
-.vlabel{color:#e6ecf6;font-size:1.9vmin;font-weight:800;text-shadow:0 1px 5px #000}
-.vtrack{position:relative;width:11vmin;height:32vmin;border-radius:6vmin;background:rgba(10,14,20,.55);
-  border:1.5px solid rgba(200,212,232,.35);box-shadow:0 3px 12px rgba(0,0,0,.45);touch-action:none;overflow:hidden}
-.vknob{position:absolute;left:8%;right:8%;height:9%;bottom:0;border-radius:999px;
-  background:linear-gradient(180deg,#f2f5fa,#9aa4b4 70%,#6b7383);box-shadow:0 1px 5px rgba(0,0,0,.65)}
-.vknob.grab{background:linear-gradient(180deg,#fff,#cfd6e2)}
-#brakeWrap{position:absolute;left:3.2vmin;bottom:32.5vmin;width:26vmin;pointer-events:auto}
-.htrack{position:relative;width:100%;height:6vmin;border-radius:999px;background:rgba(10,14,20,.55);
-  border:1.5px solid rgba(200,212,232,.35);touch-action:none;overflow:hidden;margin-top:.6vmin}
-.hknob{position:absolute;top:10%;height:80%;left:0;width:8%;border-radius:999px;
-  background:linear-gradient(180deg,#ff8a7a,#c0392b);box-shadow:0 1px 5px rgba(0,0,0,.65)}
-#gauge{position:absolute;left:2.6vmin;bottom:2.6vmin;width:26vmin;height:26vmin;border-radius:50%;
+/* his controls, drawn like the reel: two tall pills up the sides, one short
+   pill across the bottom left, nothing touching anything */
+#clutchWrap{left:1.4vmin}
+#thrWrap{right:1.4vmin}
+.vlabel{color:#eef3fa;font-size:2vmin;font-weight:800;text-shadow:0 1px 6px #000;letter-spacing:.02em}
+.vtrack{position:relative;width:14vmin;height:42vmin;border-radius:7vmin;
+  background:rgba(10,14,20,.42);border:2px solid rgba(226,234,246,.55);
+  box-shadow:0 3px 14px rgba(0,0,0,.45),inset 0 0 2vmin rgba(255,255,255,.05);
+  touch-action:none;overflow:hidden}
+.vmark{position:absolute;left:0;right:0;top:1.6vmin;text-align:center;font-style:normal;
+  font-size:2.2vmin;line-height:1;color:rgba(232,240,250,.72);pointer-events:none}
+.vknob{position:absolute;left:50%;transform:translateX(-50%);bottom:0;width:8.6vmin;height:8.6vmin;
+  border-radius:50%;background:radial-gradient(circle at 38% 32%,#ffffff,#dfe6ef 62%,#a9b4c2);
+  box-shadow:0 2px 8px rgba(0,0,0,.6),inset 0 -1px 2px rgba(0,0,0,.25)}
+.vknob.grab{background:radial-gradient(circle at 38% 32%,#fff,#eef3fa 62%,#c3ccd8)}
+#brakeWrap{position:absolute;left:19vmin;bottom:2.2vmin;width:30vmin;pointer-events:auto}
+.htrack{position:relative;width:100%;height:11vmin;border-radius:6vmin;
+  background:rgba(10,14,20,.42);border:2px solid rgba(226,234,246,.55);
+  box-shadow:0 3px 14px rgba(0,0,0,.45);touch-action:none;overflow:hidden;margin-top:.6vmin}
+.hmark{position:absolute;left:1.8vmin;top:50%;transform:translateY(-50%);font-style:normal;
+  font-size:2.2vmin;line-height:1;color:rgba(232,240,250,.72);pointer-events:none}
+.hknob{position:absolute;top:50%;transform:translateY(-50%);left:0;width:8.6vmin;height:8.6vmin;
+  border-radius:50%;background:radial-gradient(circle at 38% 32%,#ffd0c8,#e8664f 60%,#a83422);
+  box-shadow:0 2px 8px rgba(0,0,0,.6)}
+#gauge{position:absolute;left:2.6vmin;top:11vmin;width:22vmin;height:22vmin;border-radius:50%;
   background:radial-gradient(circle at 50% 38%,rgba(20,27,38,.94),rgba(6,9,14,.96));
   border:1.5px solid rgba(200,212,232,.32);display:flex;align-items:center;justify-content:center;
   flex-direction:column;box-shadow:0 6px 22px rgba(0,0,0,.6)}
@@ -171,11 +173,11 @@ body.fp #aids{bottom:20vmin}
 #rpmbar{position:absolute;top:13%;left:13%;right:13%;display:flex;gap:.4vmin;height:1.3vmin}
 #rpmbar i{flex:1;background:#1b2130;border-radius:1px}
 #rpmbar i.g{background:#39d97a}#rpmbar i.y{background:#ffb020}#rpmbar i.r{background:#ff3b30}
-#shifter{position:absolute;right:2.6vmin;bottom:2.6vmin;width:22vmin;height:22vmin;border-radius:50%;
+#shifter{position:absolute;right:30vmin;bottom:2vmin;width:18vmin;height:18vmin;border-radius:50%;
   background:radial-gradient(circle at 50% 38%,rgba(20,27,38,.94),rgba(6,9,14,.96));
   border:1.5px solid rgba(200,212,232,.32);display:flex;flex-direction:column;align-items:center;
   justify-content:center;pointer-events:auto;box-shadow:0 6px 22px rgba(0,0,0,.6)}
-#shifter b{color:#fff;font-size:7.6vmin;font-weight:900;line-height:1}
+#shifter b{color:#fff;font-size:6.4vmin;font-weight:900;line-height:1}
 #shifter .arrow{color:#cfd8e6;font-size:3.2vmin;line-height:1;padding:.7vmin 5vmin;user-select:none}
 #shifter .arrow.on{color:#ff6b5e;transform:scale(.92)}
 #toggles{position:absolute;right:2.2vmin;top:11vmin;display:flex;flex-direction:column;gap:1vmin;pointer-events:auto}
@@ -216,15 +218,15 @@ body.fp #aids{bottom:20vmin}
   </div>
   <div class="vslider" id="clutchWrap">
     <span class="vlabel">كلتش</span>
-    <div class="vtrack" id="clTrack"><div class="vknob" id="clKnob"></div></div>
+    <div class="vtrack" id="clTrack"><i class="vmark">&#9650;</i><div class="vknob" id="clKnob"></div></div>
   </div>
   <div class="vslider" id="thrWrap">
     <span class="vlabel">بنزين</span>
-    <div class="vtrack" id="thTrack"><div class="vknob" id="thKnob"></div></div>
+    <div class="vtrack" id="thTrack"><i class="vmark">&#9650;</i><div class="vknob" id="thKnob"></div></div>
   </div>
   <div id="brakeWrap">
     <span class="vlabel">فرامل</span>
-    <div class="htrack" id="brTrack"><div class="hknob" id="brKnob"></div></div>
+    <div class="htrack" id="brTrack"><i class="hmark">&#9654;</i><div class="hknob" id="brKnob"></div></div>
   </div>
   <div id="gauge">
     <div id="rpmbar"></div>
@@ -631,12 +633,12 @@ for (const s of [-1, 1]) {
   lever.position.set(s * 0.185, -0.300, -0.665); lever.rotation.z = s * 0.10; cock.add(lever);
   // mirror stalk + housing, at the edge of the frame like the reel
   const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, 0.17, 6), blackMat);
-  stalk.position.set(s * 0.215, -0.250, -0.745); stalk.rotation.z = s * 0.50; cock.add(stalk);
-  const house = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.065, 0.026), blackMat);
-  house.position.set(s * 0.243, -0.170, -0.735); house.rotation.y = s * 0.34; cock.add(house);
-  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.050, 0.008),
+  stalk.position.set(s * 0.180, -0.262, -0.745); stalk.rotation.z = s * 0.50; cock.add(stalk);
+  const house = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.058, 0.024), blackMat);
+  house.position.set(s * 0.196, -0.196, -0.735); house.rotation.y = s * 0.30; cock.add(house);
+  const glass = new THREE.Mesh(new THREE.BoxGeometry(0.089, 0.045, 0.008),
     new THREE.MeshLambertMaterial({ color: 0x8fa6bd, emissive: 0x2b3a4a }));
-  glass.position.set(s * 0.243, -0.170, -0.721); glass.rotation.y = s * 0.34; cock.add(glass);
+  glass.position.set(s * 0.196, -0.196, -0.722); glass.rotation.y = s * 0.30; cock.add(glass);
 }
 
 
@@ -1101,7 +1103,7 @@ function vSlider(trackId, knobId, onVal, spring) {
     const r = tr.getBoundingClientRect();
     let p = 1 - (clientY - r.top) / r.height;
     p = clamp(p, 0, 1);
-    kn.style.bottom = (p * 100 - 9) + '%';
+    kn.style.bottom = (p * 79.5) + '%';
     onVal(p);
   }
   tr.addEventListener('pointerdown', e => {
@@ -1127,7 +1129,7 @@ function hSlider(trackId, knobId, onVal) {
     const r = tr.getBoundingClientRect();
     let p = (clientX - r.left) / r.width;
     p = clamp(p, 0, 1);
-    kn.style.left = (p * 100 - 4) + '%';
+    kn.style.left = (p * 71.3) + '%';
     onVal(p);
   }
   tr.addEventListener('pointerdown', e => {
