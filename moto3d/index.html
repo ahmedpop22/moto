@@ -1255,8 +1255,9 @@ function resize() {
 addEventListener('resize', resize);
 resize();
 
-const CAM = { mode: 0 };
-cock.visible = false;
+const CAM = { mode: 1 };      // he rides from the saddle by default
+cock.visible = true;
+document.getElementById('tgCam').classList.add('on');
 let last = performance.now();
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
@@ -1316,7 +1317,8 @@ function frame(now) {
     }
   }
 
-  // the bike
+  // the bike (hidden from the saddle: the cockpit overlay stands in for it)
+  bike.visible = CAM.mode !== 1;
   bike.position.x = G.x;
   bike.rotation.z = -G.leanN * 0.40;
   // positive pitch lifts the front (the bike faces -z); pivot stays on the rear tyre
@@ -1368,12 +1370,23 @@ function frame(now) {
     camera.lookAt(G.x, 0.78 + G.wheelie * 0.34, 0.15);
     camera.rotation.z = -G.leanN * 0.18;
   } else {
-    camera.position.set(G.x * 0.85 + (Math.random() - 0.5) * 0.008, 1.16, 0);
+    // first person: his eyes, with the bike moving under them
+    const fshake = Math.min(0.006, G.v / 92 * 0.006) + Math.abs(G.bump) * 0.010;
+    camera.position.set(
+      G.x * 0.85 + (Math.random() - 0.5) * fshake,
+      1.16 - G.fz * 0.035 - G.rz * 0.020 + G.bump * 0.012,
+      0
+    );
     camera.rotation.set(0, 0, 0);
-    camera.rotation.z = -G.leanN * 0.20;
-    camera.rotation.x = -0.118 + G.wheelie * 0.20 - G.stoppie * 0.10;
-    camera.rotation.y = -G.leanN * 0.10;
-    cock.position.y = G.jolt * 0.012;
+    camera.rotation.z = -G.leanN * 0.20 + G.wob * 0.06;
+    camera.rotation.x = -0.118 + G.wheelie * 0.20 - G.stoppie * 0.10 + G.pitch * 0.35 + G.bump * 0.006;
+    camera.rotation.y = -G.leanN * 0.10 + G.wob * 0.05;
+    // the bars and the dash dive and rise under him
+    cock.position.y = G.jolt * 0.012 - G.fz * 0.045 - G.rz * 0.020 + G.bump * 0.014;
+    cock.position.z = G.fz * 0.020;
+    cock.rotation.x = G.pitch * 1.25;
+    cock.rotation.z = -G.leanN * 0.10;
+    cock.rotation.y = G.wob * 0.10;
   }
 
   tftT += dt;
