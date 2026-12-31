@@ -191,6 +191,24 @@ body.fp #aids{bottom:20vmin}
   color:#dfe6f2;font-size:1.8vmin;font-weight:800;padding:1vmin 1.2vmin;text-align:center;min-width:11vmin;white-space:nowrap}
 .tg.on{background:rgba(70,140,240,.5);border-color:#a9cdff;color:#fff}
 
+/* ---------- ignition ritual ---------- */
+#ign{position:absolute;left:50%;top:26vmin;transform:translateX(-50%);display:flex;flex-direction:column;
+  align-items:center;gap:1.3vmin;pointer-events:auto;z-index:7;transition:opacity .45s ease;
+  background:rgba(6,9,14,.62);border:1px solid rgba(200,212,232,.22);border-radius:2.4vmin;
+  padding:1.8vmin 1.8vmin;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#ign.gone{opacity:0;pointer-events:none}
+#ign .ign-t{color:#eef3fa;font-size:2.5vmin;font-weight:900;letter-spacing:.02em;text-shadow:0 2px 8px #000}
+.ign-row{display:flex;gap:1.2vmin}
+.ign-b{width:14vmin;padding:1.4vmin .6vmin;border-radius:1.8vmin;background:rgba(9,13,19,.80);
+  border:1.5px solid rgba(200,212,232,.34);color:#c8d4e4;display:flex;flex-direction:column;
+  align-items:center;gap:.7vmin;font-size:1.7vmin;font-weight:800;text-align:center;
+  box-shadow:0 4px 14px rgba(0,0,0,.5);-webkit-tap-highlight-color:transparent;user-select:none}
+.ign-b b{font-size:2.3vmin;font-weight:900;color:#8b97ad;line-height:1}
+.ign-b.next{border-color:#8fc2ff;color:#fff;box-shadow:0 0 0 1px rgba(143,194,255,.45),0 4px 14px rgba(0,0,0,.5)}
+.ign-b.done{border-color:#3ddc84;color:#a8f2c8;background:rgba(12,38,26,.8)}
+.ign-b.done b{color:#3ddc84}
+.ign-h{color:#9fb0c6;font-size:1.75vmin;font-weight:700;text-align:center}
+
 #result{position:absolute;inset:0;display:none;align-items:center;justify-content:center;
   background:rgba(4,6,10,.72);pointer-events:auto;z-index:9}
 #result.show{display:flex}
@@ -250,6 +268,16 @@ body.fp #aids{bottom:20vmin}
     <div class="tg" id="tgClutch">كلتش يدوي</div>
     <div class="tg" id="tgRestart">إعادة</div>
   </div>
+  <div id="ign">
+    <div class="ign-t">تشغيل الموتور</div>
+    <div class="ign-row">
+      <div class="ign-b" data-k="key"><b>1</b><span>المفتاح</span></div>
+      <div class="ign-b" data-k="kill"><b>2</b><span>قاتل التشغيل</span></div>
+      <div class="ign-b" data-k="stand"><b>3</b><span>الجانبي</span></div>
+      <div class="ign-b" data-k="start"><b>4</b><span>المارش</span></div>
+    </div>
+    <div class="ign-h">بالترتيب: مفتاح · قاتل التشغيل · ارفع الجانبي · مارش</div>
+  </div>
   <div id="aids">
     <div class="aid" id="aidTc"><i>TC</i><b>1</b></div>
     <div class="aid" id="aidAbs"><i>ABS</i><b>1</b></div>
@@ -273,7 +301,7 @@ body.fp #aids{bottom:20vmin}
   اسحب الكلتش على الشمال، وغيّر من الزرار اللي على اليمين.<br>
   الكلتش في إيدك: اسحبه وارفع البنزين، وبعدين نزّله بالراحة عشان تمشي.
   <b style="opacity:.85">لسه نسخة أولى — الشكل بسيط، الإحساس هو المهم.</b></div>
-  <div class="keys">بنزين على اليمين · فرامل تحت على الشمال · كلتش على الشمال فوق<br>الغيار بس لما الكلتش مسحوب · لِف بالدركسيون بالسحب على الشاشة · كاميرا = تبدّل بين ورا ورا الكابينة</div>
+  <div class="keys">أول حاجة تشغيل الموتور: المفتاح · قاتل التشغيل · ارفع الجانبي · وبعدين المارش<br>بنزين على اليمين · فرامل تحت على الشمال · كلتش على الشمال فوق<br>الغيار بس لما الكلتش مسحوب · لِف بالدركسيون بالسحب على الشاشة · كاميرا = تبدّل بين ورا ورا الكابينة</div>
   <button id="go">دوس للبدء</button>
 </div>
 <script src="three.min.js"></script>
@@ -807,6 +835,7 @@ const G = {
   clutch: 0,            // 1 = fully pulled (disengaged)
   autoClutch: false,    // manual by default: he works the lever
   eng: 0, slip: 0, wheelieV: 0, stall: 0, stallT: 0, lugT: 0, launchHint: 0, popKick: 0, prevEng: 0, loopT: 0,
+  engine: 0,           // 0 = off: key, kill switch, side stand, starter
   dist: 0, top: 0, best: 0,
   jolt: 0, flash: 0, crash: 0, lean: 0,
   rivalDist: 0, finished: false, resultT: 0, won: false,
@@ -833,6 +862,11 @@ function shift(dir) {
 }
 
 function physics(dt) {
+  if (!G.engine) {                 // motor off: no revs, no drive, no roll
+    G.rpm = 0; G.eng = 0; G.slip = 0; G.v = 0; G.wheelie = 0; G.wheelieV = 0;
+    G.fz += (0 - G.fz) * Math.min(1, dt * 8); G.rz += (0 - G.rz) * Math.min(1, dt * 8);
+    return;
+  }
   const v = G.v;
   const gt = GEAR_TOP[G.gear] / 3.6;
   const eng = G.autoClutch ? autoEngagement(v) : clutchEngagement();
@@ -1350,7 +1384,7 @@ function frame(now) {
   G.throttle += (IN.throttle - G.throttle) * Math.min(1, dt * 12);
   G.brakeF += (IN.front - G.brakeF) * Math.min(1, dt * 14);
   G.brakeR += (IN.rear - G.brakeR) * Math.min(1, dt * 14);
-  if (G.running) { physics(dt); G.raceT += dt; }
+  if (G.running) { physics(dt); if (G.engine) G.raceT += dt; }
 
   rTex.offset.y = (G.dist / TILE_M) % 1;
 
@@ -1369,7 +1403,7 @@ function frame(now) {
   // the rival runs his own pace, in his own lane
   RIVAL.position.z += (G.v - RIVAL.userData.v) * dt;
   RIVAL.position.x = laneX(RIVAL.userData.lane) + roadOff(RIVAL.position.z);
-  if (G.running && !G.finished) G.rivalDist += RIVAL.userData.v * dt;
+  if (G.running && G.engine && !G.finished) G.rivalDist += RIVAL.userData.v * dt;
   if (RIVAL.position.z > 18) { RIVAL.position.z = -240 - Math.random() * 60; }
 
 
@@ -1490,6 +1524,42 @@ function frame(now) {
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
 }
+
+/* ---------- ignition ritual: key, kill switch, side stand, starter ---------- */
+const IG = { key: 0, kill: 0, stand: 0, start: 0 };
+const IGN_ORDER = ['key', 'kill', 'stand', 'start'];
+const IGN_HINT = { key: 'حط المفتاح الأول', kill: 'بعد كده قاتل التشغيل', stand: 'ارفع الجانبي الأول', start: 'دوس المارش' };
+const ignEl = document.getElementById('ign');
+const ignBtns = [].slice.call(ignEl.querySelectorAll('.ign-b'));
+function ignPaint() {
+  const next = IGN_ORDER.filter(k => !IG[k])[0];
+  ignBtns.forEach(b => {
+    b.classList.toggle('done', !!IG[b.dataset.k]);
+    b.classList.toggle('next', b.dataset.k === next);
+  });
+}
+function crank() {
+  SND.burst(58, 0.18, 0.30);
+  setTimeout(() => SND.burst(66, 0.18, 0.32), 170);
+  setTimeout(() => SND.burst(74, 0.22, 0.34), 350);
+  setTimeout(() => {
+    G.engine = 1; G.rpm = IDLE; G.stall = 0; G.stallT = 0;
+    SND.burst(110, 0.34, 0.26);
+    ignEl.classList.add('gone');
+    toast('دار — امشي بالراحة');
+  }, 640);
+}
+ignBtns.forEach(b => b.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const k = b.dataset.k;
+  const next = IGN_ORDER.filter(x => !IG[x])[0];
+  if (k !== next) { SND.burst(120, 0.08, 0.14); toast(IGN_HINT[next], true); return; }
+  IG[k] = 1;
+  SND.burst(k === 'stand' ? 140 : 250, 0.07, 0.15);
+  ignPaint();
+  if (k === 'start') crank();
+}));
+ignPaint();
 
 /* ---------- boot ---------- */
 document.getElementById('go').addEventListener('click', () => {
