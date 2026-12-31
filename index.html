@@ -439,7 +439,7 @@ const G = {
   accel: 0, rpm: 0, slip: 0, throttleSmooth: 0, boost: 0, Fx: 0, locked: false,
   angRear: 0, angFront: 0, shake: 0, topSpeed: 0, lastShiftT: -99,
   launchT: -1, best0to100: null, t0to100: null, perfect: 0, badShifts: 0, stalls: 0,
-  judder: 0, bite: 0, wasLocked: false, rpmClutch: 0, abs: true, tc: false, zoom: 1,
+  judder: 0, jolt: 0, bite: 0, wasLocked: false, rpmClutch: 0, abs: true, tc: false, zoom: 1,
   rpmJump: 0, mirror: true, tyreT: 0.34, rearLock: 0, rearLift: 0, hshift: 0, lane: 0, laneF: 0,
 };
 const RPM = (w) => w * 60 / (2 * Math.PI);
@@ -492,9 +492,11 @@ function shift(dir) {
     } else if (newRpm < P.redline * 0.34 && gradeRpm < P.redline * 0.6) {
       G.badShifts++;
       G.judder = Math.max(G.judder, 0.8);
+      G.jolt = Math.max(G.jolt, 1.0);          // early shift: the bike kicks
     } else if (kind === 'harsh') {
       G.badShifts++;
       G.judder = Math.max(G.judder, 0.6);
+      G.jolt = Math.max(G.jolt, 0.75);
     }
   }
   if (kind === 'harsh') {
@@ -503,6 +505,7 @@ function shift(dir) {
   }
   if (up) SND.pop(0.8);
   SND.clunk(kind === 'harsh' ? 1 : 0.55);
+  if (G.jolt > 0.6) { try { SND.burst(78, 1.0, 0.22, 0.50); } catch (e) {} }
   if (!up && G.gear > 0) SND.blip();
   G.rpmClutch = 0;
 }
@@ -653,6 +656,7 @@ function physStep(dt) {
   const lugT = (G.gear > 0 && G.engineOn && G.locked && G.rpm < 2400 && G.throttleSmooth > 0.25)
     ? clamp((2400 - G.rpm) / 1600, 0, 1) : 0;
   G.judder += (lugT - G.judder) * Math.min(1, dt * 7);
+  G.jolt = Math.max(0, G.jolt - dt * 1.25);
   if (G.rearLock > 0.4) G.shake = Math.max(G.shake, 0.45 * G.rearLock);
   if (G.bite > 0) G.bite = Math.max(0, G.bite - dt * 3.2);
 
@@ -1018,12 +1022,13 @@ function drawBikeArt() {
   if (G.rearLift > 0.01) { c.translate(62, -11); c.rotate(G.rearLift * 0.13); c.translate(-62, 11); }
 
   const lean = clamp(G.accel * 0.10, -2.5, 3) + G.dive * 2.2 + G.hshift * 2.2;   // tuck on the gas, brace forward on the brakes
+  const jolt = G.jolt || 0;
   const squat = G.squat * 3.1;
   const dive = G.dive * 5.4;
-  const bY = squat - dive * 1.0;                    // the body sits down on the springs
+  const bY = squat - dive * 1.0 - jolt * 2.6 + Math.sin(G.time * 46) * jolt * 1.1;                    // the body sits down on the springs
   const fwY = dive * 1.55;                            // the fork telescopes: front wheel rises into the body
   // the whole bike pitches around the rear contact patch: nose down on the brakes, nose up on the gas
-  const pitch = G.dive * 0.095 - G.squat * 0.055;
+  const pitch = G.dive * 0.095 - G.squat * 0.055 - jolt * 0.075;
   if (Math.abs(pitch) > 0.0004) { c.translate(0, -11); c.rotate(pitch); c.translate(0, 11); }
 
   /* ---- wheels ---- */
