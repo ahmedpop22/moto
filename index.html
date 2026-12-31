@@ -1249,27 +1249,31 @@ function drawHUD() {
   const lbl = Math.max(5, Math.round(PH * 0.085));
   const bw = Math.round(PH * 0.95);
   const by = cy + R + 8;
-  px(HUD.x + 4, by, bw, 4, '#141a26');
-  px(HUD.x + 4 + Math.round(bw * BITE_CLOSED), by, Math.round(bw * (BITE_OPEN - BITE_CLOSED)), 4, '#101d33');
-  px(HUD.x + 4, by, Math.round(bw * G.lever), 4, '#3f8cff');
-  px(HUD.x + 4 + Math.round(bw * BITE_OPEN), by - 1, 1, 6, '#5f7fa8');
-  px(HUD.x + 4 + Math.round(bw * BITE_CLOSED), by - 1, 1, 6, '#5f7fa8');
-  if (G.bite > 0) { ctx.globalAlpha = G.bite * 0.75; px(HUD.x + 4, by, bw, 4, '#cfe3ff'); ctx.globalAlpha = 1; }
-  text('CLU', HUD.x + 4, by - 2, lbl, '#5d7fae', 'left');
-  px(HUD.x + 4, by + 6, bw, 4, '#141a26');
-  px(HUD.x + 4, by + 6, Math.round(bw * G.throttleSmooth), 4, '#2fc46a');
-  text('GAS', HUD.x + 4, by + 18, lbl, '#4f9c6d', 'left');
+  const bx = HUD.x + Math.round(lbl * 2.1);      // bars start after the label column
+  const bwx = bw - Math.round(lbl * 2.1);
+  px(bx, by, bwx, 4, '#141a26');
+  px(bx + Math.round(bwx * BITE_CLOSED), by, Math.round(bwx * (BITE_OPEN - BITE_CLOSED)), 4, '#101d33');
+  px(bx, by, Math.round(bwx * G.lever), 4, '#3f8cff');
+  px(bx + Math.round(bwx * BITE_OPEN), by - 1, 1, 6, '#7d9dc4');
+  px(bx + Math.round(bwx * BITE_CLOSED), by - 1, 1, 6, '#7d9dc4');
+  if (G.bite > 0) { ctx.globalAlpha = G.bite * 0.75; px(bx, by, bwx, 4, '#cfe3ff'); ctx.globalAlpha = 1; }
+  text('CLU', HUD.x, by + Math.round(lbl * 0.55), lbl, '#8fb2dc', 'left');
+  px(bx, by + 7, bwx, 4, '#141a26');
+  px(bx, by + 7, Math.round(bwx * G.throttleSmooth), 4, '#2fc46a');
+  text('GAS', HUD.x, by + 7 + Math.round(lbl * 0.55), lbl, '#6fce93', 'left');
 
   /* ---- distance + 0-100 (portrait only: no room in landscape) ---- */
   const s2 = Math.max(6, Math.round(PH * 0.105));
-  const bestTxt = BEST.t100 != null ? BEST.t100.toFixed(1) + 's' : '--';
+  const bestTxt = BEST.t100 != null ? 'BEST ' + BEST.t100.toFixed(1) + 's' : '';
   if (VW <= VH) {
     const t100 = G.t0to100 != null ? G.t0to100.toFixed(1) + 's' : '--';
     text((G.dist / 1000).toFixed(2) + ' km', VW - 8, 6 + fs + Math.round(PH * 0.26), s2, '#9fb0cc', 'right');
     text('0-100 ' + t100, VW - 8, 6 + fs + Math.round(PH * 0.38), s2, '#9fb0cc', 'right');
-    text('BEST ' + bestTxt, VW - 8, 6 + fs + Math.round(PH * 0.50), s2, '#ffd479', 'right');
+    if (bestTxt) text(bestTxt, VW - 8, 6 + fs + Math.round(PH * 0.50), s2, '#ffd479', 'right');
   } else {
-    text('BEST ' + bestTxt + '  TOP ' + Math.round(BEST.top), VW - 8, 6 + fs + Math.round(PH * 0.26), s2, '#ffd479', 'right');
+    const topTxt = BEST.top > 0 ? 'TOP ' + Math.round(BEST.top) : '';
+    const line = [bestTxt, topTxt].filter(Boolean).join('  ');
+    if (line) text(line, VW - 8, 6 + fs + Math.round(PH * 0.26), s2, '#ffd479', 'right');
   }
 
   /* ---- state cues ---- */
