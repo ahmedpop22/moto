@@ -1018,12 +1018,12 @@ function drawBikeArt() {
   if (G.rearLift > 0.01) { c.translate(62, -11); c.rotate(G.rearLift * 0.13); c.translate(-62, 11); }
 
   const lean = clamp(G.accel * 0.10, -2.5, 3) + G.dive * 2.2 + G.hshift * 2.2;   // tuck on the gas, brace forward on the brakes
-  const squat = G.squat * 1.6;
-  const dive = G.dive * 3.0;
+  const squat = G.squat * 3.1;
+  const dive = G.dive * 5.4;
   const bY = squat - dive * 1.0;                    // the body sits down on the springs
-  const fwY = dive * 2.4;                            // the fork telescopes: front wheel rises into the body
+  const fwY = dive * 1.55;                            // the fork telescopes: front wheel rises into the body
   // the whole bike pitches around the rear contact patch: nose down on the brakes, nose up on the gas
-  const pitch = G.dive * 0.052 - G.squat * 0.030;
+  const pitch = G.dive * 0.095 - G.squat * 0.055;
   if (Math.abs(pitch) > 0.0004) { c.translate(0, -11); c.rotate(pitch); c.translate(0, 11); }
 
   /* ---- wheels ---- */
