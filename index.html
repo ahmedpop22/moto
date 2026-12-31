@@ -235,7 +235,7 @@ const G = {
   accel: 0, rpm: 0, slip: 0, throttleSmooth: 0, boost: 0, Fx: 0, locked: false,
   angRear: 0, angFront: 0, shake: 0, topSpeed: 0, lastShiftT: -99,
   launchT: -1, best0to100: null, t0to100: null, perfect: 0, badShifts: 0, stalls: 0,
-  judder: 0, bite: 0, wasLocked: false,
+  judder: 0, bite: 0, wasLocked: false, rpmClutch: 0,
   rpmJump: 0,
 };
 const RPM = (w) => w * 60 / (2 * Math.PI);
@@ -278,12 +278,14 @@ function shift(dir) {
   G.shiftT = kind === 'harsh' ? 0.20 : 0.10;
 
   const newRpm = G.gear === 0 ? RPM(G.wEng) : RPM(G.wRear * P.gears[G.gear] * P.fd);
+  const gradeRpm = Math.max(rpm, G.rpmClutch || 0);
   if (up && G.gear > 1) {
-    if (kind !== 'harsh' && rpm > P.redline * 0.84 && rpm < P.redline * 1.02) {
+    const rpmG = Math.max(rpm, G.rpmClutch || 0);
+    if (kind !== 'harsh' && rpmG > P.redline * 0.80 && rpmG < P.redline * 1.03) {
       G.perfect++; G.boost = 0.40;
       toast('غيار مظبوط', false);
       SND.perfect();
-    } else if (newRpm < P.redline * 0.34) {
+    } else if (newRpm < P.redline * 0.34 && gradeRpm < P.redline * 0.6) {
       G.badShifts++;
       G.judder = Math.max(G.judder, 0.8);
     } else if (kind === 'harsh') {
@@ -297,13 +299,16 @@ function shift(dir) {
   }
   if (up) SND.pop(0.8);
   SND.clunk(kind === 'harsh' ? 1 : 0.55);
+  G.rpmClutch = 0;
 }
 
 function physStep(dt) {
   /* ---- clutch lever travel (press fast, release slower = feather) ---- */
   const want = IN.clutch ? 1 : 0;
+  const wasIn = G.lever > 0.45;
   if (want > G.lever) G.lever = Math.min(1, G.lever + dt * 7.5);
   else G.lever = Math.max(0, G.lever - dt * 1.5);
+  if (!wasIn && G.lever > 0.45) G.rpmClutch = RPM(G.wEng);
 
   /* ---- throttle ---- */
   G.throttleSmooth += (IN.throttle - G.throttleSmooth) * Math.min(1, dt * 16);
