@@ -69,8 +69,8 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 @media (orientation: portrait){
   #rearBrake{left:25.5vmin;bottom:20vmin}
   #clutchTrack{left:3vmin;bottom:28vmin;width:12vmin;height:23vmin}
-  #sideBtns{bottom:33vmin}
-  .sbtn{width:19vmin;height:7vmin;font-size:2.9vmin}
+  #sideBtns{top:34vmin;bottom:auto;right:2vmin;gap:.9vmin}
+  .sbtn{width:17vmin;height:5.4vmin;font-size:2.5vmin;border-radius:1.2vmin}
   #gearCluster{gap:1.8vmin}
   .gbtn{width:11vmin;height:11vmin;font-size:4.6vmin}
   #gearBox{min-width:13vmin;height:13vmin}
@@ -1018,9 +1018,9 @@ function drawGround() {
 
 function drawRoad() {
   const y = L.roadY;
-  px(0, y, VW, 30, '#24262f');
-  px(0, y, VW, 2, '#4a4e5c');
-  px(0, y + 2, VW, 8, '#2c2f3a');
+  px(0, y - 13, VW, 43, '#24262f');
+  px(0, y - 13, VW, 2, '#4a4e5c');
+  px(0, y - 11, VW, 9, '#2c2f3a');
   px(0, y + 28, VW, 2, '#15171d');
   // far edge line
   const wp = G.dist * PXM;
@@ -1029,7 +1029,7 @@ function drawRoad() {
   for (let i = 0; i < VW / st + 4; i++) {
     const id = first + i;
     const x = Math.round(id * st - wp);
-    px(x, y + 3, 10, 2, '#8b909d');
+    px(x, y - 8, 10, 2, '#8b909d');
   }
   // near lane dashes (faster, lower)
   const st2 = 26;
@@ -1038,7 +1038,7 @@ function drawRoad() {
   for (let i = 0; i < VW / st2 + 4; i++) {
     const id = f2 + i;
     const x = Math.round(id * st2 - wp2);
-    px(x, y + 17, 12, 2, '#d9d2be');
+    px(x, y + 11, 12, 2, '#d9d2be');
   }
   // guardrail
   const stg = 30, wpg = G.dist * PXM;
@@ -1046,11 +1046,11 @@ function drawRoad() {
   for (let i = 0; i < VW / stg + 4; i++) {
     const id = fg + i;
     const x = Math.round(id * stg - wpg);
-    px(x, y - 13, 2, 13, '#39404e');
-    px(x, y - 13, 1, 13, '#4a5364');
+    px(x, y - 22, 2, 13, '#39404e');
+    px(x, y - 22, 1, 13, '#4a5364');
   }
-  px(0, y - 15, VW, 2, '#3d4657');
-  px(0, y - 15, VW, 1, '#55617a');
+  px(0, y - 24, VW, 2, '#3d4657');
+  px(0, y - 24, VW, 1, '#55617a');
 
   // poles with reflectors
   const st3 = 84;
@@ -1058,9 +1058,9 @@ function drawRoad() {
   for (let i = 0; i < VW / st3 + 4; i++) {
     const id = f3 + i;
     const x = Math.round(id * st3 - wp);
-    px(x, y - 26, 2, 26, '#4a5162');
-    px(x - 1, y - 24, 4, 2, '#ff6a3c');
-    px(x - 1, y - 26, 4, 1, '#8b909d');
+    px(x, y - 34, 2, 26, '#4a5162');
+    px(x - 1, y - 32, 4, 2, '#ff6a3c');
+    px(x - 1, y - 34, 4, 1, '#8b909d');
   }
 }
 
@@ -1144,9 +1144,13 @@ function drawBike() {
   ctx.rotate(-G.wheelie + (j > 0.05 ? rnd(-0.012, 0.012) * j : 0));
   ctx.drawImage(bikeCv, -BOX.rx, -BOX.ry);
   ctx.restore();
-  // rear contact shadow
-  ctx.globalAlpha = 0.35;
-  px(L.bikeX - 8, L.roadY - 1, 26, 2, '#0c0e12');
+  // contact shadow: keeps the bike planted on the asphalt
+  ctx.globalAlpha = 0.55;
+  px(L.bikeX - 13, L.roadY - 1, 34, 2, '#080a0e');
+  px(L.bikeX + 46, L.roadY - 1, 26, 2, '#080a0e');
+  ctx.globalAlpha = 0.30;
+  px(L.bikeX - 16, L.roadY - 2, 40, 1, '#080a0e');
+  px(L.bikeX + 43, L.roadY - 2, 32, 1, '#080a0e');
   ctx.globalAlpha = 1;
 }
 
@@ -1188,7 +1192,7 @@ function drawHUD() {
   const kmh = Math.round(G.v * 3.6);
   const fs = Math.round(PH * 0.32);
   text(String(kmh), VW - 8, 6 + fs, fs, '#eef2fa', 'right');
-  text('KM/H', VW - 8, 6 + fs + Math.round(PH * 0.11), Math.round(PH * 0.09), '#6f7c96', 'right');
+  text('KM/H', VW - 8, 6 + fs + Math.max(6, Math.round(PH * 0.12)), Math.max(5, Math.round(PH * 0.10)), '#6f7c96', 'right');
 
   /* ---- shift lights ---- */
   const lights = [0.72, 0.80, 0.87, 0.93, 0.98];
@@ -1214,10 +1218,13 @@ function drawHUD() {
   px(HUD.x + 4, by + 6, bw, 4, '#141a26');
   px(HUD.x + 4, by + 6, Math.round(bw * G.throttleSmooth), 4, '#2fc46a');
 
-  /* ---- distance + 0-100 ---- */
-  const t100 = G.t0to100 != null ? G.t0to100.toFixed(1) + 's' : '--';
-  text((G.dist / 1000).toFixed(2) + ' km', VW - 8, 6 + fs + Math.round(PH * 0.24), Math.round(PH * 0.10), '#9fb0cc', 'right');
-  text('0-100 ' + t100, VW - 8, 6 + fs + Math.round(PH * 0.36), Math.round(PH * 0.09), '#9fb0cc', 'right');
+  /* ---- distance + 0-100 (portrait only: no room in landscape) ---- */
+  if (VW <= VH) {
+    const t100 = G.t0to100 != null ? G.t0to100.toFixed(1) + 's' : '--';
+    const s2 = Math.max(6, Math.round(PH * 0.10));
+    text((G.dist / 1000).toFixed(2) + ' km', VW - 8, 6 + fs + Math.round(PH * 0.30), s2, '#9fb0cc', 'right');
+    text('0-100 ' + t100, VW - 8, 6 + fs + Math.round(PH * 0.44), s2, '#9fb0cc', 'right');
+  }
 
   /* ---- state cues ---- */
   if (!G.engineOn && G.starterT <= 0) {
