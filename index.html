@@ -180,9 +180,12 @@ function pxl(x0, y0, x1, y1, c) {
 function text(str, x, y, size, color, align, weight) {
   ctx.fillStyle = color;
   ctx.font = (weight || 'bold') + ' ' + size + 'px ui-monospace,Menlo,Consolas,monospace';
-  ctx.textAlign = align || 'left';
+  ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillText(str, x | 0, y | 0);
+  let px0 = Math.round(x);
+  if (align === 'right') px0 = Math.round(x - ctx.measureText(str).width);
+  else if (align === 'center') px0 = Math.round(x - ctx.measureText(str).width / 2);
+  ctx.fillText(str, px0, Math.round(y));
 }
 function rnd(a, b) { return a + Math.random() * (b - a); }
 
@@ -190,24 +193,24 @@ function rnd(a, b) { return a + Math.random() * (b - a); }
    PHYSICS — the whole point
    ============================================================ */
 const P = {
-  mass: 275,          // bike + rider (kg)
+  mass: 285,          // bike + rider (kg)
   r: 0.31,            // wheel radius (m)
   Iw: 1.80,           // rear wheel + drivetrain inertia (kg m^2)
   Ie: 0.060,          // crank + clutch basket (kg m^2)
   fd: 3.60,           // final drive
-  gears: [0, 2.90, 2.10, 1.72, 1.48, 1.32, 1.20],
-  idle: 1250, redline: 12000, limiter: 12600, stallRpm: 380,
+  gears: [0, 4.40, 3.30, 2.70, 2.25, 1.92, 1.68],
+  idle: 1250, redline: 10500, limiter: 11000, stallRpm: 380,
   clutchMax: 145,
-  mu: 1.05,
+  mu: 1.12,
   g: 9.81,
-  dragK: 0.186,       // 0.5*rho*Cd*A
-  rollK: 0.014 * 275 * 9.81,
-  frontBrakeMax: 4300,  // N at the contact patch
+  dragK: 0.225,       // 0.5*rho*Cd*A
+  rollK: 0.014 * 285 * 9.81,
+  frontBrakeMax: 4200,  // N at the contact patch
   rearBrakeMax: 520,    // Nm at the wheel
 };
 // torque curve (Nm) vs rpm
-const TC = [[900,46],[1500,52],[2500,60],[3500,69],[4500,77],[5500,84],[6500,91],
-            [7500,98],[8500,105],[9500,110],[10500,109],[11500,101],[12500,88],[13500,66]];
+const TC = [[900,40],[2000,46],[3000,51],[4000,56],[5000,59],[6000,61],[7000,62],
+            [8000,62],[9000,60],[10000,56],[11000,46]];
 function torqueAt(rpm) {
   if (rpm <= TC[0][0]) return TC[0][1];
   for (let i = 1; i < TC.length; i++) {
@@ -232,6 +235,7 @@ const G = {
   accel: 0, rpm: 0, slip: 0, throttleSmooth: 0, boost: 0, Fx: 0, locked: false,
   angRear: 0, angFront: 0, shake: 0, topSpeed: 0, lastShiftT: -99,
   launchT: -1, best0to100: null, t0to100: null, perfect: 0, badShifts: 0, stalls: 0,
+  judder: 0, bite: 0, wasLocked: false,
   rpmJump: 0,
 };
 const RPM = (w) => w * 60 / (2 * Math.PI);
@@ -281,16 +285,17 @@ function shift(dir) {
       SND.perfect();
     } else if (newRpm < P.redline * 0.34) {
       G.badShifts++;
-      toast('غيار بدري — المكنة هتنتش', true);
+      G.judder = Math.max(G.judder, 0.8);
     } else if (kind === 'harsh') {
       G.badShifts++;
-      toast('من غير كلتش — نتشة', true);
+      G.judder = Math.max(G.judder, 0.6);
     }
   }
   if (kind === 'harsh') {
     G.v = Math.max(0, G.v - (up ? 0.9 : 0.5));
-    G.shake = Math.max(G.shake, 2.2);
+    G.shake = Math.max(G.shake, 2.6);
   }
+  if (up) SND.pop(0.8);
   SND.clunk(kind === 'harsh' ? 1 : 0.55);
 }
 
@@ -342,7 +347,7 @@ function physStep(dt) {
   let Nr = P.mass * P.g * 0.53 + P.mass * aPrev * 0.62 / 1.44;
   Nf = Math.max(0, Nf);
   Nr = Math.max(P.mass * P.g * 0.18, Nr);
-  const FxTarget = Nr * P.mu * Math.sin(1.5 * Math.atan(7.5 * slip));
+  const FxTarget = Nr * P.mu * Math.sign(slip || 1) * (1 - Math.exp(-9 * Math.abs(slip)));
   // tyre relaxation: keeps the contact patch force from snapping (and keeps the sim stable)
   G.Fx += (FxTarget - G.Fx) * Math.min(1, dt / 0.055);
   const Fx = G.Fx;
@@ -358,6 +363,7 @@ function physStep(dt) {
   if (K > 0 && cap > 0) {
     // clutch as a stiff friction coupling, engine side solved implicitly (stable at any dt)
     const wIn = G.wRear * K;
+    const dPrev = G.wEng - wIn;
     const dRef = 3.0;
     const den = 1 + dt * cap / (dRef * P.Ie);
     const wLin = (G.wEng + dt * (Te + cap * wIn / dRef) / P.Ie) / den;
@@ -365,6 +371,7 @@ function physStep(dt) {
     if (Math.abs(wLin - wIn) <= dRef) {
       Tc = cap * (wLin - wIn) / dRef;
       G.wEng = wLin;
+      if (!G.wasLocked && Math.abs(dPrev) > 2.5) { G.bite = 1; SND.bite(); }
       G.locked = true;
     } else {
       Tc = (wLin > wIn ? 1 : -1) * cap;
@@ -381,6 +388,7 @@ function physStep(dt) {
     G.locked = false;
     G.Tc = 0;
   }
+  G.wasLocked = G.locked;
   if (G.wEng < 0) G.wEng = 0;
   if (Math.abs(G.wRear) < 0.6 && IN.rear) G.wRear = 0;
 
@@ -403,6 +411,12 @@ function physStep(dt) {
   G.dist += G.v * dt;
   G.time += dt;
   G.topSpeed = Math.max(G.topSpeed, G.v);
+
+  /* ---- lugging: too tall a gear at low revs shakes the bike ---- */
+  const lugT = (G.gear > 0 && G.engineOn && G.locked && G.rpm < 2400 && G.throttleSmooth > 0.25)
+    ? clamp((2400 - G.rpm) / 1600, 0, 1) : 0;
+  G.judder += (lugT - G.judder) * Math.min(1, dt * 7);
+  if (G.bite > 0) G.bite = Math.max(0, G.bite - dt * 3.2);
 
   /* ---- wheel spin angles ---- */
   G.angRear += G.wRear * dt;
@@ -475,6 +489,8 @@ const SND = {
     this.o2 = mk('sawtooth', 0.20);
     this.o3 = mk('square', 0.26);
     this.o4 = mk('sawtooth', 0.12);
+    this.o5 = mk('sine', 0.34);          // sub: the chest thump
+    this.o6 = mk('triangle', 0.16);      // second harmonic body
 
     // intake / induction noise
     const nsrc = ac.createBufferSource(); nsrc.buffer = buf; nsrc.loop = true;
@@ -483,6 +499,20 @@ const SND = {
     this.intakeGain = ac.createGain(); this.intakeGain.gain.value = 0;
     nsrc.connect(this.intakeBP); this.intakeBP.connect(this.intakeGain);
     this.intakeGain.connect(this.shaper); nsrc.start();
+
+    // exhaust rumble (low noise band under the engine)
+    const esrc = ac.createBufferSource(); esrc.buffer = buf; esrc.loop = true;
+    this.exLP = ac.createBiquadFilter(); this.exLP.type = 'lowpass';
+    this.exLP.frequency.value = 240; this.exLP.Q.value = 0.9;
+    this.exGain = ac.createGain(); this.exGain.gain.value = 0;
+    esrc.connect(this.exLP); this.exLP.connect(this.exGain); this.exGain.connect(this.shaper); esrc.start();
+
+    // lugging growl (a tall gear at low revs)
+    const lsrc = ac.createBufferSource(); lsrc.buffer = buf; lsrc.loop = true;
+    this.lugBP = ac.createBiquadFilter(); this.lugBP.type = 'bandpass';
+    this.lugBP.frequency.value = 105; this.lugBP.Q.value = 1.6;
+    this.lugGain = ac.createGain(); this.lugGain.gain.value = 0;
+    lsrc.connect(this.lugBP); this.lugBP.connect(this.lugGain); this.lugGain.connect(this.master); lsrc.start();
 
     // wind
     const wsrc = ac.createBufferSource(); wsrc.buffer = buf; wsrc.loop = true;
@@ -505,6 +535,8 @@ const SND = {
     this.set(this.o2.o.frequency, f0 * 2.01, 0.02);
     this.set(this.o3.o.frequency, f0 * 0.5, 0.02);
     this.set(this.o4.o.frequency, f0 * 1.503, 0.02);
+    this.set(this.o5.o.frequency, f0 * 0.5, 0.02);
+    this.set(this.o6.o.frequency, f0 * 3.01, 0.02);
     const load = on ? 1 : 0;
     const g = load * (0.075 + 0.145 * thr + 0.055 * Math.min(1, rpm / 12000));
     this.set(this.engGain.gain, g, 0.04);
@@ -512,6 +544,11 @@ const SND = {
     this.set(this.intakeGain.gain, load * thr * 0.055, 0.05);
     this.set(this.intakeBP.frequency, 700 + rpm * 0.22, 0.05);
     this.set(this.windGain.gain, Math.min(0.075, v / 95 * 0.075), 0.12);
+    this.set(this.exGain.gain, load * (0.045 + thr * 0.12), 0.05);
+    this.set(this.exLP.frequency, 150 + rpm * 0.022 + thr * 260, 0.05);
+    const j = G.judder || 0;
+    this.set(this.lugGain.gain, j * 0.12, 0.05);
+    this.set(this.lugBP.frequency, 90 + j * 45, 0.05);
     this.lastPop = this.lastPop || 0;
     if (on && thr < 0.06 && rpm > 5200 && Math.random() < 0.10) this.pop(0.5 + Math.random() * 0.5);
   },
@@ -530,9 +567,21 @@ const SND = {
     s.start(t); s.stop(t + dur + 0.05);
   },
   pop(amt) { this.burst(150 + Math.random() * 120, 1.4, 0.09, 0.16 * amt); },
+  bite() {
+    if (!this.ready) return;
+    const ac = this.ac, t = this.now();
+    const o = ac.createOscillator(); o.type = 'sine';
+    o.frequency.setValueAtTime(135, t);
+    o.frequency.exponentialRampToValueAtTime(52, t + 0.15);
+    const g = ac.createGain(); g.gain.setValueAtTime(0.24, t);
+    g.gain.exponentialRampToValueAtTime(0.0009, t + 0.2);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.22);
+    this.burst(430, 1.2, 0.06, 0.14);
+  },
   clunk(amt) {
     if (!this.ready) return;
     this.burst(190, 1.6, 0.07, 0.22 * amt);
+    this.burst(1750, 2.2, 0.05, 0.07 * amt);
     const ac = this.ac, t = this.now();
     const o = ac.createOscillator(); o.type = 'square'; o.frequency.setValueAtTime(150, t);
     o.frequency.exponentialRampToValueAtTime(70, t + 0.06);
@@ -636,13 +685,19 @@ const C = {
   skin: '#c98a5a', boot: '#12141a', glow: '#ffe08a', tail: '#ff4433',
 };
 
-function drawWheel(c, cx, cy, ang, r) {
+function drawWheel(c, cx, cy, ang, r, rate) {
   fdisc(c, cx, cy, r, C.tyre);
   fring(c, cx, cy, r - 1, r - 4, C.tyre2);
-  fring(c, cx, cy, r - 4, r - 5, C.rim);
-  for (let i = 0; i < 3; i++) {
-    const a = ang + i * Math.PI * 2 / 3;
-    fl(c, cx, cy, Math.round(cx + Math.cos(a) * (r - 5)), Math.round(cy + Math.sin(a) * (r - 5)), C.rim);
+  const fast = Math.abs(rate || 0) > 26;
+  fring(c, cx, cy, r - 4, r - 5, fast ? C.rimHi : C.rim);
+  if (!fast) {
+    for (let i = 0; i < 3; i++) {
+      const a = ang + i * Math.PI * 2 / 3;
+      fl(c, cx, cy, Math.round(cx + Math.cos(a) * (r - 5)), Math.round(cy + Math.sin(a) * (r - 5)), C.rim);
+    }
+  } else {
+    // motion blur: a faint second ring instead of readable spokes
+    fring(c, cx, cy, r - 2, r - 3, C.rim);
   }
   fdisc(c, cx, cy, 3, C.hub);
   fdisc(c, cx, cy, 1, C.rimHi);
@@ -680,8 +735,8 @@ function drawBikeArt() {
   const fwY = dive * 0.8;
 
   /* ---- wheels ---- */
-  drawWheel(c, 0, -11, G.angRear, 11);
-  drawWheel(c, 62, -11 + fwY, G.angFront, 11);
+  drawWheel(c, 0, -11, G.angRear, 11, G.wRear);
+  drawWheel(c, 62, -11 + fwY, G.angFront, 11, G.v / P.r);
 
   /* ---- swingarm + shock ---- */
   fpoly(c, [[-3, -11], [4, -13], [24, -19 + bY], [20, -23 + bY]], C.dark2);
@@ -822,6 +877,8 @@ function drawHills() {
     const h = 10 + hash(id * 1.7) * 26;
     px(x, L.horizon - h, step + 1, h, '#1a1f36');
     if (hash(id * 4.1) > 0.7) px(x + 2, L.horizon - h + 3, 2, 2, '#252c47');
+    if (hash(id * 8.3) > 0.62) px(x + 2, L.horizon - h + 6 + (hash(id * 2.2) * (h - 10) | 0), 1, 1, '#ffcf87');
+    if (hash(id * 9.7) > 0.80) px(x + 5, L.horizon - h + 4 + (hash(id * 3.3) * (h - 8) | 0), 1, 1, '#e8b06a');
   }
   // far treeline
   const par2 = 0.14, st2 = 6;
@@ -852,10 +909,11 @@ function drawGround() {
     const h = 6 + hash(id * 3.1) * 22;
     if (hash(id * 6.7) > 0.45) {
       // bush / tree
-      px(x, bot - 10 - h * 0.25, 5, h * 0.25 + 4, '#131a14');
-      if (h > 16) px(x + 1, bot - 10 - h * 0.55, 3, h * 0.3, '#16201a');
+      px(x, bot - 10 - h * 0.25, 5, h * 0.25 + 4, '#1d2a20');
+      px(x + 1, bot - 10 - h * 0.25, 3, 1, '#2a3a2c');
+      if (h > 16) px(x + 1, bot - 10 - h * 0.55, 3, h * 0.3, '#22301f');
     } else {
-      px(x, bot - 9, 8, 2, '#0d110d');
+      px(x, bot - 9, 8, 2, '#131a12');
     }
   }
   // kerb / verge
@@ -887,6 +945,18 @@ function drawRoad() {
     const x = Math.round(id * st2 - wp2);
     px(x, y + 17, 12, 2, '#d9d2be');
   }
+  // guardrail
+  const stg = 30, wpg = G.dist * PXM;
+  const fg = Math.floor(wpg / stg) - 1;
+  for (let i = 0; i < VW / stg + 4; i++) {
+    const id = fg + i;
+    const x = Math.round(id * stg - wpg);
+    px(x, y - 13, 2, 13, '#39404e');
+    px(x, y - 13, 1, 13, '#4a5364');
+  }
+  px(0, y - 15, VW, 2, '#3d4657');
+  px(0, y - 15, VW, 1, '#55617a');
+
   // poles with reflectors
   const st3 = 84;
   const f3 = Math.floor(wp / st3) - 1;
@@ -897,6 +967,18 @@ function drawRoad() {
     px(x - 1, y - 24, 4, 2, '#ff6a3c');
     px(x - 1, y - 26, 4, 1, '#8b909d');
   }
+}
+
+function drawHeadlight() {
+  const x0 = L.bikeX + 50, y0 = L.roadY - 20;
+  ctx.globalAlpha = 0.09;
+  for (let i = 0; i < 7; i++) {
+    ctx.fillStyle = i < 3 ? '#ffe6b0' : '#ffd08a';
+    ctx.fillRect(x0 + i * 6, y0 + 3 + i * 1.4, 9, 5 + i * 1.8);
+  }
+  ctx.globalAlpha = 0.16;
+  px(x0 + 4, y0 + 6, 6, 4, '#ffe6b0');
+  ctx.globalAlpha = 1;
 }
 
 function drawForeground() {
@@ -959,11 +1041,12 @@ function drawSmokes() {
 /* ---------- bike on screen ---------- */
 function drawBike() {
   drawBikeArt();
-  const shakeX = G.shake > 0 ? rnd(-1.2, 1.2) * G.shake : 0;
-  const shakeY = G.shake > 0 ? rnd(-1, 1) * G.shake : 0;
+  const j = G.judder || 0;
+  const shakeX = (G.shake > 0 ? rnd(-1.2, 1.2) * G.shake : 0) + (j > 0.05 ? rnd(-1, 1) * j * 1.7 : 0);
+  const shakeY = (G.shake > 0 ? rnd(-1, 1) * G.shake : 0) + (j > 0.05 ? rnd(-1, 1) * j * 1.5 : 0);
   ctx.save();
   ctx.translate(L.bikeX + shakeX, L.roadY + shakeY);
-  ctx.rotate(-G.wheelie);
+  ctx.rotate(-G.wheelie + (j > 0.05 ? rnd(-0.012, 0.012) * j : 0));
   ctx.drawImage(bikeCv, -BOX.rx, -BOX.ry);
   ctx.restore();
   // rear contact shadow
@@ -992,20 +1075,20 @@ function drawHUD() {
   fdisc(ctx, cx, cy, R + 3, '#0b0f18');
   fring(ctx, cx, cy, R + 3, R + 1, '#39445c');
   const a0 = 145 * Math.PI / 180, a1 = 395 * Math.PI / 180;
-  const ang = (r) => a0 + (r / 13000) * (a1 - a0);
-  for (let r = 10000; r <= 13000; r += 140) {
+  const ang = (r) => a0 + (r / 11000) * (a1 - a0);
+  for (let r = 9000; r <= 11000; r += 120) {
     const a = ang(r);
     for (let k = 0; k < 3; k++) {
       const rr = R - 1 - k;
       px(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr, 1, 1, '#b8402e');
     }
   }
-  for (let r = 0; r <= 13000; r += 1000) {
+  for (let r = 0; r <= 11000; r += 1000) {
     const a = ang(r), maj = (r % 2000 === 0);
     const r1 = R - 2, r2 = R - (maj ? 8 : 5);
     fl(ctx, cx + Math.cos(a) * r1, cy + Math.sin(a) * r1, cx + Math.cos(a) * r2, cy + Math.sin(a) * r2, maj ? '#8e99b0' : '#4c5670');
   }
-  const na = ang(clamp(rpm, 0, 13000));
+  const na = ang(clamp(rpm, 0, 11000));
   const nx = cx + Math.cos(na) * (R - 5), ny = cy + Math.sin(na) * (R - 5);
   fl(ctx, cx, cy, nx, ny, '#ff5a3c');
   fl(ctx, cx + 1, cy, nx + 1, ny, '#ff8a6a');
@@ -1041,7 +1124,11 @@ function drawHUD() {
   /* ---- clutch / throttle bars ---- */
   text('CLU', HUD.x + 8, 92, 6, '#5d7fae', 'left');
   px(HUD.x + 22, 87, 58, 5, '#141a26');
+  px(HUD.x + 22 + Math.round(58 * BITE_CLOSED), 87, Math.round(58 * (BITE_OPEN - BITE_CLOSED)), 5, '#101d33');
   px(HUD.x + 22, 87, Math.round(58 * G.lever), 5, '#3f8cff');
+  px(HUD.x + 22 + Math.round(58 * BITE_OPEN), 86, 1, 7, '#5f7fa8');
+  px(HUD.x + 22 + Math.round(58 * BITE_CLOSED), 86, 1, 7, '#5f7fa8');
+  if (G.bite > 0) { ctx.globalAlpha = G.bite * 0.75; px(HUD.x + 22, 87, 58, 5, '#cfe3ff'); ctx.globalAlpha = 1; }
   text('GAS', HUD.x + 8, 102, 6, '#4f9c6d', 'left');
   px(HUD.x + 22, 97, 58, 5, '#141a26');
   px(HUD.x + 22, 97, Math.round(58 * G.throttleSmooth), 5, '#2fc46a');
@@ -1115,6 +1202,7 @@ function frame(t) {
   updateParticles(dt);
 
   drawSky(); drawHills(); drawGround(); drawRoad();
+  drawHeadlight();
   drawPuffs();
   drawBike();
   drawSmokes();
@@ -1138,7 +1226,7 @@ requestAnimationFrame(frame);
 
 /* debug hooks for automated checks */
 window.MOTO = {
-  G, P, IN,
+  G, P, IN, TC,
   state: () => ({
     kmh: +(G.v * 3.6).toFixed(1), rpm: Math.round(G.rpm), gear: G.gear,
     lever: +G.lever.toFixed(2), on: G.engineOn, wheelie: +G.wheelie.toFixed(2),
