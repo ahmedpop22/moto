@@ -858,6 +858,11 @@ const C = {
 
 function drawWheel(c, cx, cy, ang, r, rate) {
   fdisc(c, cx, cy, r, C.tyre);
+  for (let a = 192; a <= 348; a += 5) {              // tyre highlight: keeps the wheel solid against the sky
+    const hx = Math.round(cx + Math.cos(a * Math.PI / 180) * (r - 0.4));
+    const hy = Math.round(cy + Math.sin(a * Math.PI / 180) * (r - 0.4));
+    c.fillStyle = '#3b4354'; c.fillRect(hx, hy, 1, 1);
+  }
   fring(c, cx, cy, r - 1, r - 4, C.tyre2);
   const fast = Math.abs(rate || 0) > 26;
   fring(c, cx, cy, r - 4, r - 5, fast ? C.rimHi : C.rim);
@@ -1033,6 +1038,18 @@ function drawSky() {
     const a = hash(i * 5.3);
     if (a > 0.55) px(sx, sy, 1, 1, a > 0.85 ? '#cfd8ee' : '#7d88a8');
   }
+  // moon
+  const mx0 = Math.round(VW * 0.17), my0 = Math.round(L.horizon * 0.30);
+  ctx.globalAlpha = 0.10; fdisc(ctx, mx0, my0, 12, '#dfe8ff'); ctx.globalAlpha = 1;
+  fdisc(ctx, mx0, my0, 7, '#e8eeff');
+  fdisc(ctx, mx0 + 3, my0 - 2, 6, '#131a30');
+  px(mx0 - 2, my0 - 1, 2, 2, '#cdd8f0');
+  px(mx0 - 1, my0 + 3, 1, 1, '#cdd8f0');
+  // twinkle
+  const tw = Math.floor(G.time * 2.2) % 7;
+  for (let i = 0; i < 26; i += 7) {
+    if (i === tw) { const sx2 = (hash(i * 3.7) * VW) | 0, sy2 = (hash(i * 9.1) * L.horizon * 0.55) | 0; px(sx2 - 1, sy2, 3, 1, '#eef3ff'); px(sx2, sy2 - 1, 1, 3, '#eef3ff'); }
+  }
   // sun
   const sx = Math.round(VW * 0.70), sy = L.horizon - 14;
   fdisc(ctx, sx, sy, 13, '#c9653f');
@@ -1141,6 +1158,27 @@ function drawRoad() {
     px(x, y - 34, 2, 26, '#4a5162');
     px(x - 1, y - 32, 4, 2, '#ff6a3c');
     px(x - 1, y - 34, 4, 1, '#8b909d');
+  }
+}
+
+function drawLamps() {
+  const y = L.roadY;
+  const stl = 205, wpl = G.dist * PXM;
+  const fl = Math.floor(wpl / stl) - 1;
+  for (let i = 0; i < VW / stl + 3; i++) {
+    const id = fl + i;
+    const x = Math.round(id * stl - wpl);
+    // pole + arm
+    px(x, y - 52, 2, 40, '#2a303d');
+    px(x + 2, y - 52, 7, 2, '#333b4a');
+    px(x + 8, y - 51, 4, 2, '#ffe3a0');
+    // warm pool of light on the asphalt
+    ctx.globalAlpha = 0.09; ctx.fillStyle = '#ffd489';
+    ctx.beginPath(); ctx.moveTo(x + 9, y - 49); ctx.lineTo(x - 14, y + 16); ctx.lineTo(x + 38, y + 16); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha = 0.13; px(x - 12, y + 8, 44, 3, '#ffd489');
+    ctx.globalAlpha = 0.07; px(x - 6, y + 2, 32, 2, '#ffd489');
+    ctx.globalAlpha = 1;
+    px(x + 9, y - 50, 3, 1, '#fff2cc');
   }
 }
 
@@ -1315,7 +1353,7 @@ function drawHUD() {
   } else {
     const topTxt = BEST.top > 0 ? 'TOP ' + Math.round(BEST.top) : '';
     const line = [bestTxt, topTxt].filter(Boolean).join('  ');
-    if (line) text(line, VW - 8, 6 + fs + Math.round(PH * 0.26), s2, '#ffd479', 'right');
+    if (line) text(line, VW - 8, 6 + fs + Math.round(PH * 0.44), s2, '#ffd479', 'right');
   }
 
   /* ---- state cues ---- */
@@ -1377,41 +1415,45 @@ function mirrorRect() {
 function drawMirror() {
   if (!G.mirror) return;
   const { mw, mh, mx, my } = mirrorRect();
-  const hz = my + Math.round(mh * 0.42);
+  const hz = my + Math.round(mh * 0.40);
+  const roadH = my + mh - hz - 1;
   // housing
   px(mx - 2, my - 2, mw + 4, mh + 4, '#05070c');
   px(mx - 1, my - 1, mw + 2, mh + 2, '#586380');
-  // sky above the horizon
-  px(mx, my, mw, hz - my, '#0d1424');
-  px(mx, my, mw, Math.round((hz - my) * 0.45), '#151d33');
-  // distant city lights on the horizon
-  px(mx + Math.round(mw * 0.18), hz - 3, 1, 1, '#c8a860');
-  px(mx + Math.round(mw * 0.34), hz - 2, 1, 1, '#8fa0c8');
-  px(mx + Math.round(mw * 0.71), hz - 3, 1, 1, '#c8a860');
-  px(mx + Math.round(mw * 0.86), hz - 2, 1, 1, '#8fa0c8');
-  px(mx, hz - 1, mw, 1, '#3c4560');
-  // road
-  px(mx, hz, mw, my + mh - hz, '#1e2430');
-  const roadH = my + mh - hz - 1;
-  for (let i = 0; i < roadH; i++) {
-    const t = i / Math.max(1, roadH);
-    const off = Math.round((mw * 0.44) * (1 - t * 0.74));
-    px(mx + Math.round(mw / 2) - off, hz + i, 1, 1, '#38415a');
-    px(mx + Math.round(mw / 2) + off, hz + i, 1, 1, '#38415a');
-  }
-  // centre dashes running toward the viewer
+  // sky
+  px(mx, my, mw, hz - my, '#0c1322');
+  px(mx, my, mw, Math.round((hz - my) * 0.55), '#141c30');
+  // skyline on the horizon
   for (let i = 0; i < 6; i++) {
-    const t = ((G.dist * 0.42 + i / 6) % 1);
+    const bw = Math.max(3, Math.round(mw * 0.11));
+    const bx = mx + Math.round(mw * (0.04 + i * 0.165));
+    const bh = Math.round(mh * (0.08 + hash(i * 7.3) * 0.13));
+    px(bx, hz - bh, bw, bh, '#0a1020');
+    if (hash(i * 3.1) > 0.45) px(bx + 1, hz - bh + 2, 1, 1, '#c8a860');
+    if (hash(i * 5.9) > 0.6) px(bx + bw - 2, hz - bh + 4, 1, 1, '#8fa0c8');
+  }
+  px(mx, hz - 1, mw, 1, '#2b3450');
+  // asphalt
+  px(mx, hz, mw, roadH + 1, '#20252e');
+  px(mx, hz + Math.round(roadH * 0.5), mw, Math.round(roadH * 0.5), '#252b35');
+  // wide flat centre dashes scrolling toward you
+  for (let i = 0; i < 4; i++) {
+    const t = ((G.dist * 0.55 + i / 4) % 1);
     const y = hz + Math.round((1 - t) * roadH);
-    const w = Math.max(1, Math.round(1 + t * 3));
-    const h = Math.max(1, Math.round(1 + t * 2));
-    if (y + h < my + mh) px(mx + Math.round(mw / 2 - w / 2), y, w, h, '#7d8aa8');
+    const w = Math.round(2 + t * 7), h = Math.max(1, Math.round(1 + t * 2));
+    if (y + h < my + mh) px(mx + Math.round(mw / 2 - w / 2), y, w, h, '#8d99b4');
   }
-  // headlights of whatever is behind you
-  if (G.v < 6 && G.engineOn && (Math.floor(G.time * 2.4) % 2 === 0)) {
-    px(mx + Math.round(mw * 0.31), hz + Math.round(roadH * 0.70), 2, 2, '#ffe9a8');
-    px(mx + Math.round(mw * 0.66), hz + Math.round(roadH * 0.70), 2, 2, '#ffe9a8');
-  }
+  // the car behind you, closer the slower you go
+  const d = clamp(1 - G.v / 45, 0.12, 1);
+  const cy2 = hz + Math.round(roadH * (0.30 + 0.55 * d));
+  const cx2 = mx + Math.round(mw / 2);
+  const sep = Math.round(3 + 6 * d);
+  ctx.globalAlpha = 0.22;
+  px(cx2 - sep - 2, cy2 - 1, 6, 4, '#ffe9a8');
+  px(cx2 + sep - 2, cy2 - 1, 6, 4, '#ffe9a8');
+  ctx.globalAlpha = 1;
+  px(cx2 - sep, cy2, 2, 2, '#ffe9a8');
+  px(cx2 + sep - 1, cy2, 2, 2, '#ffe9a8');
   // glass glare
   px(mx + 1, my + 1, mw - 2, 1, 'rgba(170,200,255,.18)');
 }
@@ -1498,7 +1540,7 @@ function frame(t) {
     ctx.save();
     ctx.translate(zx, zy); ctx.scale(G.zoom, G.zoom); ctx.translate(-zx, -zy);
   }
-  drawSky(); drawHills(); drawGround(); drawRoad();
+  drawSky(); drawHills(); drawGround(); drawRoad(); drawLamps();
   drawHeadlight();
   drawPuffs();
   drawBike();
