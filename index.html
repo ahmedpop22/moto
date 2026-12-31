@@ -936,9 +936,11 @@ function drawBikeArt() {
   fl(c, 21, -37 + bY, 46, -31 + bY, C.chrome);
 
   /* ---- fork (behind the bodywork) ---- */
-  fl(c, 45, -45 + bY, 61, -12 + fwY, C.chromeD);
-  fl(c, 46, -45 + bY, 62, -12 + fwY, C.chromeD);
-  fl(c, 44, -43 + bY, 60, -12 + fwY, C.chrome);
+  fl(c, 45, -45 + bY, 61, -12 + fwY, '#6c7688');
+  fl(c, 46, -45 + bY, 62, -12 + fwY, '#6c7688');
+  fl(c, 44, -43 + bY, 60, -12 + fwY, '#aab3c4');
+  fl(c, 43, -46 + bY, 63, -11 + fwY, '#8d97a8');   // outer leg, easy to follow to the axle
+  px(61, -13 + fwY, 3, 3, '#c2c9d6');              // axle nut
   fpoly(c, [[43, -46 + bY], [49, -45 + bY], [49, -40 + bY], [43, -41 + bY]], C.dark2);
 
   /* ---- rider legs (under the bodywork) ---- */
@@ -997,6 +999,11 @@ function drawBikeArt() {
   // back hump
   fpoly(c, [[hipX - 7, hipY], [hipX - 4, hipY - 7], [hipX + 2, hipY - 5], [hipX, hipY - 1]], C.jacket2);
 
+  // lower fork leg: drawn last so the clamp-to-axle line always reads
+  fl(c, 52, -32 + bY, 62, -11 + fwY, '#8f99ab');
+  fl(c, 53, -32 + bY, 63, -11 + fwY, '#b6bfd0');
+  px(60, -13 + fwY, 4, 3, '#d3d9e4');
+
   c.restore();
 
   // 1px dark outline so the bike reads against the road and the dusk sky
@@ -1039,12 +1046,11 @@ function drawSky() {
     if (a > 0.55) px(sx, sy, 1, 1, a > 0.85 ? '#cfd8ee' : '#7d88a8');
   }
   // moon
-  const mx0 = Math.round(VW * 0.17), my0 = Math.round(L.horizon * 0.30);
-  ctx.globalAlpha = 0.10; fdisc(ctx, mx0, my0, 12, '#dfe8ff'); ctx.globalAlpha = 1;
-  fdisc(ctx, mx0, my0, 7, '#e8eeff');
-  fdisc(ctx, mx0 + 3, my0 - 2, 6, '#131a30');
-  px(mx0 - 2, my0 - 1, 2, 2, '#cdd8f0');
-  px(mx0 - 1, my0 + 3, 1, 1, '#cdd8f0');
+  const mx0 = Math.round(VW * 0.30), my0 = Math.max(9, Math.round(L.horizon * 0.20));
+  ctx.globalAlpha = 0.09; fdisc(ctx, mx0, my0, 8, '#dfe8ff'); ctx.globalAlpha = 1;
+  fdisc(ctx, mx0, my0, 4, '#e8eeff');
+  fdisc(ctx, mx0 + 2, my0 - 1, 3, '#131a30');
+  px(mx0 - 1, my0, 1, 1, '#cdd8f0');
   // twinkle
   const tw = Math.floor(G.time * 2.2) % 7;
   for (let i = 0; i < 26; i += 7) {
@@ -1309,8 +1315,9 @@ function drawHUD() {
   /* ---- speed ---- */
   const kmh = Math.round(G.v * 3.6);
   const fs = Math.round(PH * 0.38);
-  text(String(kmh), VW - 8, 6 + fs, fs, '#eef2fa', 'right');
-  text('KM/H', VW - 8, 6 + fs + Math.max(6, Math.round(PH * 0.12)), Math.max(5, Math.round(PH * 0.10)), '#6f7c96', 'right');
+  const rx = VW - Math.round(VW * 0.075);           // keep clear of the side button column
+  text(String(kmh), rx, 6 + fs, fs, '#eef2fa', 'right');
+  text('KM/H', rx, 6 + fs + Math.max(6, Math.round(PH * 0.12)), Math.max(5, Math.round(PH * 0.10)), '#6f7c96', 'right');
 
   /* ---- shift lights ---- */
   const lights = [0.72, 0.80, 0.87, 0.93, 0.98];
@@ -1353,7 +1360,7 @@ function drawHUD() {
   } else {
     const topTxt = BEST.top > 0 ? 'TOP ' + Math.round(BEST.top) : '';
     const line = [bestTxt, topTxt].filter(Boolean).join('  ');
-    if (line) text(line, VW - 8, 6 + fs + Math.round(PH * 0.44), s2, '#ffd479', 'right');
+    if (line) text(line, rx, 6 + fs + Math.round(PH * 0.46), s2, '#ffd479', 'right');
   }
 
   /* ---- state cues ---- */
