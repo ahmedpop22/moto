@@ -839,9 +839,10 @@ function drawBikeArt() {
   px(57, -58 + bY, 4, 3, '#8fa6c4');
 
   /* ---- rider ---- */
+  const vib = Math.sin(G.time * (18 + G.rpm * 0.0035)) * Math.min(1, G.rpm / 8000) * 0.9;
   const hipX = 19, hipY = -45 + bY;
-  const shX = 35 + lean, shY = -55 + bY - Math.max(0, lean) * 0.5;
-  const headX = 40 + lean * 1.1, headY = -60 + bY - Math.max(0, lean) * 0.7;
+  const shX = 35 + lean, shY = -55 + bY - Math.max(0, lean) * 0.5 + vib;
+  const headX = 40 + lean * 1.1, headY = -60 + bY - Math.max(0, lean) * 0.7 + vib * 1.3;
   // torso
   fpoly(c, [[hipX - 6, hipY + 2], [hipX + 6, hipY - 4], [shX + 6, shY - 4], [shX - 6, shY + 3]], C.jacket);
   fpoly(c, [[hipX - 2, hipY - 1], [hipX + 4, hipY - 4], [shX + 3, shY - 4], [shX - 3, shY]], C.jacket2);
@@ -1149,8 +1150,8 @@ function drawHUD() {
 
   /* ---- speed ---- */
   const kmh = Math.round(G.v * 3.6);
-  text(String(kmh), VW - 12, gy + gh + 21, 19, '#eef2fa', 'right');
-  text('KM/H', VW - 12, gy + gh + 29, 6, '#6f7c96', 'right');
+  text(String(kmh), VW - 12, gy + gh + 24, 23, '#eef2fa', 'right');
+  text('KM/H', VW - 12, gy + gh + 32, 6, '#6f7c96', 'right');
 
   /* ---- shift lights ---- */
   const lights = [0.72, 0.80, 0.87, 0.93, 0.98];
@@ -1176,9 +1177,9 @@ function drawHUD() {
   px(HUD.x + 22, 97, Math.round(58 * G.throttleSmooth), 5, '#2fc46a');
 
   /* ---- distance / times ---- */
-  text((G.dist / 1000).toFixed(2) + ' km', VW - 12, 100, 9, '#9fb0cc', 'right');
+  text((G.dist / 1000).toFixed(2) + ' km', VW - 12, 103, 8, '#9fb0cc', 'right');
   const t100 = G.t0to100 != null ? G.t0to100.toFixed(1) + 's' : '--';
-  text('0-100 ' + t100, VW - 12, 113, 8, '#9fb0cc', 'right');
+  text('0-100 ' + t100, VW - 12, 114, 8, '#9fb0cc', 'right');
   text('TOP ' + Math.round(G.topSpeed * 3.6), HUD.x + 8, 118, 7, '#5d6d88', 'left');
 
   /* ---- engine state ---- */
@@ -1203,6 +1204,10 @@ function spawnFX(dt) {
   if (IN.rear && G.v > 4 && smokeT <= 0) {
     smokeT = 0.05;
     spawnSmoke(rx + rnd(-2, 2), ry, -G.v * PXM * 0.25, rnd(-10, -2), 0.4, 2, '#8e95a3');
+  }
+  if (G.v > 9 && smokeT <= 0) {
+    smokeT = 0.07;
+    spawnSmoke(rx + rnd(-1, 2), ry - rnd(0, 1), -G.v * PXM * 0.28 + rnd(-4, 2), rnd(-6, -1), 0.28, 1, '#3f4038');
   }
   if ((G.throttleSmooth > 0.35 || G.shiftT > 0) && G.rpm > 2600 && puffT <= 0) {
     puffT = 0.10;
