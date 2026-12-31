@@ -690,6 +690,86 @@ bezel.position.set(0, -0.242, -0.790); bezel.rotation.x = -0.50; cock.add(bezel)
 const bezelEdge = new THREE.Mesh(new THREE.BoxGeometry(0.258, 0.166, 0.010), chromeMat);
 bezelEdge.position.set(0, -0.244, -0.803); bezelEdge.rotation.x = -0.50; cock.add(bezelEdge);
 
+
+/* ---------- his phone on a bar mount: the road ahead, live ---------- */
+const phCv = document.createElement('canvas');
+phCv.width = 256; phCv.height = 452;
+const phCtx = phCv.getContext('2d');
+const phTex = new THREE.CanvasTexture(phCv);
+phTex.anisotropy = 8;
+const phone = new THREE.Mesh(new THREE.PlaneGeometry(0.084, 0.148),
+  new THREE.MeshBasicMaterial({ map: phTex }));
+phone.position.set(0.092, -0.076, -0.699);
+phone.rotation.set(-0.50, -0.16, 0);
+cock.add(phone);
+const phBody = new THREE.Mesh(new THREE.BoxGeometry(0.096, 0.160, 0.013), blackMat);
+phBody.position.set(0.092, -0.077, -0.706);
+phBody.rotation.set(-0.50, -0.16, 0);
+cock.add(phBody);
+const phArm = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.115, 6), blackMat);
+phArm.position.set(0.092, -0.166, -0.706);
+phArm.rotation.x = 0.22;
+cock.add(phArm);
+
+let phT = 0;
+function drawPhone() {
+  const g = phCtx, W = 256, H = 452;
+  g.setLineDash([]);
+  g.fillStyle = '#070f18'; g.fillRect(0, 0, W, H);
+  // faint grid so it reads as a screen, not a hole
+  g.strokeStyle = 'rgba(86,126,168,.14)'; g.lineWidth = 1;
+  for (let i = 0; i < W; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, H); g.stroke(); }
+  for (let j = 0; j < H; j += 32) { g.beginPath(); g.moveTo(0, j); g.lineTo(W, j); g.stroke(); }
+
+  const c = roadCurv(), scale = 2.15, vscale = 2.30, cx = W / 2, cy = H - 62;
+  const pts = [];
+  for (let d = -10; d <= 168; d += 5) pts.push([cx + (0.5 * c * d * d) * scale, cy - d * vscale]);
+
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  const halfW = 6.7 * scale;
+  g.fillStyle = '#3a4c62';
+  g.beginPath();
+  pts.forEach((p, i) => i ? g.lineTo(p[0] + halfW, p[1]) : g.moveTo(p[0] + halfW, p[1]));
+  for (let i = pts.length - 1; i >= 0; i--) g.lineTo(pts[i][0] - halfW, pts[i][1]);
+  g.closePath(); g.fill();
+  g.strokeStyle = 'rgba(198,220,242,.8)'; g.lineWidth = 2;
+  [1, -1].forEach(sg => {
+    g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0] + sg * halfW, p[1]) : g.moveTo(p[0] + sg * halfW, p[1])); g.stroke();
+  });
+  g.setLineDash([12, 14]); g.strokeStyle = 'rgba(236,244,255,.75)'; g.lineWidth = 2.5;
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke();
+  g.setLineDash([]);
+
+  // him, on the road, at the bottom
+  g.fillStyle = '#4ea1ff';
+  g.beginPath(); g.moveTo(cx, cy - 16); g.lineTo(cx - 9, cy + 10); g.lineTo(cx, cy + 4); g.lineTo(cx + 9, cy + 10);
+  g.closePath(); g.fill();
+
+  // which way the road goes next, and how far
+  const ahead = 0.5 * c * 130 * 130;
+  const dir = ahead > 1.5 ? 'يمين' : ahead < -1.5 ? 'شمال' : 'على طول';
+  const arrow = ahead > 1.5 ? '↗' : ahead < -1.5 ? '↖' : '↑';
+  g.fillStyle = 'rgba(8,17,28,.86)'; g.fillRect(0, 0, W, 52);
+  g.strokeStyle = 'rgba(120,160,200,.35)'; g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(0, 52); g.lineTo(W, 52); g.stroke();
+  g.fillStyle = '#8fb6de'; g.font = '700 20px system-ui,Arial'; g.textAlign = 'right';
+  g.fillText('الطريق', W - 14, 33);
+  g.fillStyle = '#eaf3ff'; g.font = '900 30px system-ui,Arial'; g.textAlign = 'left';
+  g.fillText(arrow, 14, 38);
+  g.font = '800 17px system-ui,Arial'; g.fillStyle = '#9fc4e8';
+  g.fillText(dir, 52, 36);
+
+  // bottom: distance run and the gear
+  g.fillStyle = 'rgba(8,17,28,.86)'; g.fillRect(0, H - 44, W, 44);
+  g.fillStyle = '#eaf3ff'; g.font = '900 22px system-ui,Arial'; g.textAlign = 'right';
+  g.fillText(String(Math.round(G.dist)), W - 14, H - 14);
+  g.fillStyle = '#7f9cb8'; g.font = '700 15px system-ui,Arial';
+  g.fillText('م', W - 46, H - 14);
+  g.textAlign = 'left'; g.fillStyle = '#7f9cb8';
+  g.fillText('ترس ' + G.gear, 14, H - 14);
+  phTex.needsUpdate = true;
+}
+
 let tftT = 0;
 function drawTFT(kmh, gear, rpm, thr) {
   const g = tftCtx, W = 512, H = 300;
@@ -1509,6 +1589,8 @@ function frame(now) {
 
   tftT += dt;
   if (tftT > 0.09) { tftT = 0; drawTFT(Math.round(G.v * 3.6), G.gear, G.rpm, G.throttle); }
+  phT += dt;
+  if (phT > 0.14) { phT = 0; drawPhone(); }
 
   SND.update(G.rpm, G.throttle, G.v);
   updateHUD();
@@ -1570,6 +1652,7 @@ document.getElementById('go').addEventListener('click', () => {
   requestAnimationFrame(frame);
 });
 drawTFT(0, 1, IDLE, 0);
+drawPhone();
 requestAnimationFrame(frame);
 window.MOTO3D = {
   G, IN, CAM, camera, scene, shift, renderer, cockpit: cock, bike, roadGeo, roadOff,
