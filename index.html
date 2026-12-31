@@ -25,6 +25,8 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 #frontBrake.on{background:rgba(200,60,50,.80);border-color:#ff9f96}
 #rearBrake{width:14vmin;height:14vmin;left:25.5vmin;bottom:4vmin;font-size:2.8vmin}
 #rearBrake.on{background:rgba(170,60,140,.80);border-color:#ffa6e2}
+#wheelieBtn{width:14vmin;height:14vmin;left:25.5vmin;bottom:19vmin;font-size:2.7vmin;border-color:rgba(255,200,90,.4)}
+#wheelieBtn.on{background:rgba(240,170,50,.85);border-color:#ffe0a0}
 #clutchTrack{position:absolute;left:4.5vmin;bottom:26vmin;width:12vmin;height:27vmin;pointer-events:auto;
   border-radius:6vmin;background:rgba(14,17,24,.52);border:2px solid rgba(110,170,255,.40);
   box-shadow:0 2px 10px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.08);overflow:hidden;touch-action:none}
@@ -68,6 +70,7 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 #boot.gone{display:none}
 @media (orientation: portrait){
   #rearBrake{left:25.5vmin;bottom:20vmin}
+  #wheelieBtn{left:25.5vmin;bottom:34vmin;width:13vmin;height:13vmin;font-size:2.6vmin}
   #clutchTrack{left:3vmin;bottom:28vmin;width:12vmin;height:23vmin}
   #sideBtns{top:34vmin;bottom:auto;right:2vmin;gap:.9vmin}
   .sbtn{width:17vmin;height:5.4vmin;font-size:2.5vmin;border-radius:1.2vmin}
@@ -84,6 +87,7 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
   <div class="pad" id="throttle">بنزين</div>
   <div class="pad" id="frontBrake">فرامل<small>قدام</small></div>
   <div class="pad" id="rearBrake">فرامل<small>ورا</small></div>
+  <div class="pad" id="wheelieBtn">رفعة<small>Wheelie</small></div>
   <div id="clutchTrack">
     <div id="clutchBite"></div>
     <div id="clutchKnob"></div>
@@ -162,6 +166,7 @@ function bindPad(id, key) {
 bindPad('throttle', 'throttle');
 bindPad('frontBrake', 'front');
 bindPad('rearBrake', 'rear');
+bindPad('wheelieBtn', 'wheelie');
 /* analog clutch lever: the lever follows the thumb, and springs back when you let go */
 const trackEl = document.getElementById('clutchTrack');
 const knobEl = document.getElementById('clutchKnob');
@@ -313,6 +318,15 @@ function clutchCap(lever) {
   return P.clutchMax * (0.10 * x + 0.90 * Math.pow(x, 1.6));
 }
 
+const BEST = { t100: null, top: 0 };
+try {
+  const raw = localStorage.getItem('moto.best.v1');
+  if (raw) { const o = JSON.parse(raw); if (o && typeof o === 'object') { BEST.t100 = o.t100 || null; BEST.top = o.top || 0; } }
+} catch (e) {}
+let bestSaveT = -99;
+function saveBest() {
+  try { localStorage.setItem('moto.best.v1', JSON.stringify(BEST)); } catch (e) {}
+}
 const G = {
   v: 0, wEng: 0, wRear: 0, gear: 0, lever: 1, engineOn: false, starterT: 0,
   shiftT: 0, limiter: 0, wheelie: 0, squat: 0, dive: 0, dist: 0, time: 0,
@@ -383,6 +397,7 @@ function shift(dir) {
   }
   if (up) SND.pop(0.8);
   SND.clunk(kind === 'harsh' ? 1 : 0.55);
+  if (!up && G.gear > 0) SND.blip();
   G.rpmClutch = 0;
 }
 
@@ -449,7 +464,8 @@ function physStep(dt) {
 
   /* ---- brakes ---- */
   const rearBrakeT = IN.rear ? P.rearBrakeMax : 0;
-  const frontBrakeF = IN.front ? Math.min(P.frontBrakeMax, Nf * P.mu * (G.abs ? 0.82 : 1.02)) : 0;
+  let frontBrakeF = IN.front ? Math.min(P.frontBrakeMax, Nf * P.mu * (G.abs ? 0.82 : 1.02)) : 0;
+  if (G.wheelie > 0.25) frontBrakeF *= 0.15;   // the front wheel is off the ground
   const Tres = rearBrakeT * (G.wRear >= 0 ? 1 : -1) + tireTorque;
 
   /* ---- clutch / drivetrain ---- */
@@ -523,6 +539,7 @@ function physStep(dt) {
   const fLift = P.mass * P.g * 0.47 * 1.44 / 0.62;
   let wt = 0;
   if (fDemand > fLift) wt = clamp((fDemand / fLift - 1) * 0.55, 0, 0.75);
+  if (IN.wheelie && G.gear > 0 && G.v > 1.2 && G.throttleSmooth > 0.12) wt = Math.max(wt, 0.62);
   if (IN.front && G.v > 6) wt = Math.min(wt, 0.04);
   G.wheelie += (wt - G.wheelie) * Math.min(1, dt * 6);
 
@@ -537,6 +554,11 @@ function physStep(dt) {
   if (G.v * 3.6 >= 100 && G.t0to100 === null && G.launchT >= 0) {
     G.t0to100 = G.time - G.launchT;
     if (G.best0to100 === null || G.t0to100 < G.best0to100) G.best0to100 = G.t0to100;
+    if (BEST.t100 === null || G.t0to100 < BEST.t100) { BEST.t100 = G.t0to100; saveBest(); }
+  }
+  if (G.v * 3.6 > BEST.top + 0.5) {
+    BEST.top = G.v * 3.6;
+    if (G.time - bestSaveT > 3) { bestSaveT = G.time; saveBest(); }
   }
 }
 
@@ -638,7 +660,8 @@ const SND = {
     this.set(this.intakeGain.gain, load * thr * 0.055, 0.05);
     this.set(this.intakeBP.frequency, 700 + rpm * 0.22, 0.05);
     this.set(this.windGain.gain, Math.min(0.075, v / 95 * 0.075), 0.12);
-    this.set(this.exGain.gain, load * (0.045 + thr * 0.12), 0.05);
+    const idleBody = rpm < 2600 ? (2600 - rpm) / 2600 * 0.075 : 0;
+    this.set(this.exGain.gain, load * (0.05 + thr * 0.125 + idleBody), 0.05);
     this.set(this.exLP.frequency, 150 + rpm * 0.022 + thr * 260, 0.05);
     const j = G.judder || 0;
     this.set(this.lugGain.gain, j * 0.12, 0.05);
@@ -660,7 +683,20 @@ const SND = {
     s.connect(f); f.connect(g); g.connect(this.master);
     s.start(t); s.stop(t + dur + 0.05);
   },
-  pop(amt) { this.burst(150 + Math.random() * 120, 1.4, 0.09, 0.16 * amt); },
+  pop(amt) { this.burst(150 + Math.random() * 120, 1.4, 0.10, 0.21 * amt); },
+  blip() {
+    if (!this.ready) return;
+    const ac = this.ac, t = this.now();
+    const o = ac.createOscillator(); o.type = 'sawtooth';
+    const f = Math.max(30, (G.rpm || 2000) / 60 * 2);
+    o.frequency.setValueAtTime(f * 0.55, t);
+    o.frequency.exponentialRampToValueAtTime(f * 1.05, t + 0.10);
+    const lp = ac.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+    const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.13, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.18);
+    o.connect(lp); lp.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.2);
+  },
   bite() {
     if (!this.ready) return;
     const ac = this.ac, t = this.now();
@@ -861,9 +897,12 @@ function drawBikeArt() {
 
   /* ---- rider legs (under the bodywork) ---- */
   const legHipX = 19, legHipY = -45 + bY;
-  fpoly(c, [[legHipX - 6, legHipY + 1], [legHipX + 6, legHipY - 3], [31, -31 + bY], [25, -27 + bY]], C.jacket);
-  fpoly(c, [[26, -33 + bY], [32, -31 + bY], [25, -17 + bY], [20, -19 + bY]], C.jacket2);
-  fpoly(c, [[17, -20 + bY], [26, -19 + bY], [26, -14 + bY], [17, -15 + bY]], C.boot);
+  const ext = clamp(G.wheelie * 2.4, 0, 1);          // foot reaches down as the front comes up
+  const kneeX = 31 - ext * 5, kneeY = -31 + bY + ext * 6;
+  const footX = 25 - ext * 7, footY = -17 + bY + ext * 11;
+  fpoly(c, [[legHipX - 6, legHipY + 1], [legHipX + 6, legHipY - 3], [kneeX, kneeY], [kneeX - 6, kneeY + 4]], C.jacket);
+  fpoly(c, [[kneeX - 2, kneeY - 2], [kneeX + 4, kneeY], [footX + 2, footY], [footX - 3, footY - 2]], C.jacket2);
+  fpoly(c, [[footX - 6, footY - 1], [footX + 3, footY], [footX + 3, footY + 5], [footX - 6, footY + 4]], C.boot);
 
   /* ---- tail + seat ---- */
   fpoly(c, [[2, -49 + bY], [17, -53 + bY], [17, -44 + bY], [3, -44 + bY]], C.redD);
@@ -893,8 +932,8 @@ function drawBikeArt() {
   /* ---- rider ---- */
   const vib = Math.sin(G.time * (18 + G.rpm * 0.0035)) * Math.min(1, G.rpm / 8000) * 0.9;
   const hipX = 19, hipY = -45 + bY;
-  const shX = 35 + lean, shY = -55 + bY - Math.max(0, lean) * 0.5 + vib;
-  const headX = 40 + lean * 1.1, headY = -60 + bY - Math.max(0, lean) * 0.7 + vib * 1.3;
+  const shX = 35 + lean - G.wheelie * 5, shY = -55 + bY - Math.max(0, lean) * 0.5 + vib + G.wheelie * 2;
+  const headX = 40 + lean * 1.1 - G.wheelie * 5, headY = -60 + bY - Math.max(0, lean) * 0.7 + vib * 1.3 + G.wheelie * 2;
   // torso
   fpoly(c, [[hipX - 6, hipY + 2], [hipX + 6, hipY - 4], [shX + 6, shY - 4], [shX - 6, shY + 3]], C.jacket);
   fpoly(c, [[hipX - 2, hipY - 1], [hipX + 4, hipY - 4], [shX + 3, shY - 4], [shX - 3, shY]], C.jacket2);
@@ -1190,7 +1229,7 @@ function drawHUD() {
 
   /* ---- speed ---- */
   const kmh = Math.round(G.v * 3.6);
-  const fs = Math.round(PH * 0.32);
+  const fs = Math.round(PH * 0.38);
   text(String(kmh), VW - 8, 6 + fs, fs, '#eef2fa', 'right');
   text('KM/H', VW - 8, 6 + fs + Math.max(6, Math.round(PH * 0.12)), Math.max(5, Math.round(PH * 0.10)), '#6f7c96', 'right');
 
@@ -1207,6 +1246,7 @@ function drawHUD() {
   }
 
   /* ---- clutch + throttle bars under the tach ---- */
+  const lbl = Math.max(5, Math.round(PH * 0.085));
   const bw = Math.round(PH * 0.95);
   const by = cy + R + 8;
   px(HUD.x + 4, by, bw, 4, '#141a26');
@@ -1215,15 +1255,21 @@ function drawHUD() {
   px(HUD.x + 4 + Math.round(bw * BITE_OPEN), by - 1, 1, 6, '#5f7fa8');
   px(HUD.x + 4 + Math.round(bw * BITE_CLOSED), by - 1, 1, 6, '#5f7fa8');
   if (G.bite > 0) { ctx.globalAlpha = G.bite * 0.75; px(HUD.x + 4, by, bw, 4, '#cfe3ff'); ctx.globalAlpha = 1; }
+  text('CLU', HUD.x + 4, by - 2, lbl, '#5d7fae', 'left');
   px(HUD.x + 4, by + 6, bw, 4, '#141a26');
   px(HUD.x + 4, by + 6, Math.round(bw * G.throttleSmooth), 4, '#2fc46a');
+  text('GAS', HUD.x + 4, by + 18, lbl, '#4f9c6d', 'left');
 
   /* ---- distance + 0-100 (portrait only: no room in landscape) ---- */
+  const s2 = Math.max(6, Math.round(PH * 0.105));
+  const bestTxt = BEST.t100 != null ? BEST.t100.toFixed(1) + 's' : '--';
   if (VW <= VH) {
     const t100 = G.t0to100 != null ? G.t0to100.toFixed(1) + 's' : '--';
-    const s2 = Math.max(6, Math.round(PH * 0.10));
-    text((G.dist / 1000).toFixed(2) + ' km', VW - 8, 6 + fs + Math.round(PH * 0.30), s2, '#9fb0cc', 'right');
-    text('0-100 ' + t100, VW - 8, 6 + fs + Math.round(PH * 0.44), s2, '#9fb0cc', 'right');
+    text((G.dist / 1000).toFixed(2) + ' km', VW - 8, 6 + fs + Math.round(PH * 0.26), s2, '#9fb0cc', 'right');
+    text('0-100 ' + t100, VW - 8, 6 + fs + Math.round(PH * 0.38), s2, '#9fb0cc', 'right');
+    text('BEST ' + bestTxt, VW - 8, 6 + fs + Math.round(PH * 0.50), s2, '#ffd479', 'right');
+  } else {
+    text('BEST ' + bestTxt + '  TOP ' + Math.round(BEST.top), VW - 8, 6 + fs + Math.round(PH * 0.26), s2, '#ffd479', 'right');
   }
 
   /* ---- state cues ---- */
