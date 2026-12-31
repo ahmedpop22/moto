@@ -214,6 +214,7 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
     <div class="tg" id="tgCam">كاميرا</div>
     <div class="tg on" id="tgAbs">ABS</div>
     <div class="tg on" id="tgTc">تراكشن</div>
+    <div class="tg" id="tgSteer">توجيه: سحب</div>
     <div class="tg" id="tgClutch">كلتش يدوي</div>
     <div class="tg" id="tgRestart">إعادة</div>
   </div>
@@ -235,7 +236,7 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
   اسحب الكلتش على الشمال، وغيّر من الزرار اللي على اليمين.<br>
   الكلتش في إيدك: اسحبه وارفع البنزين، وبعدين نزّله بالراحة عشان تمشي.
   <b style="opacity:.85">لسه نسخة أولى — الشكل بسيط، الإحساس هو المهم.</b></div>
-  <div class="keys">بنزين على اليمين · فرامل تحت على الشمال · كلتش على الشمال فوق<br>الغيار بس لما الكلتش مسحوب · كاميرا = تبدّل بين ورا ورا الكابينة</div>
+  <div class="keys">بنزين على اليمين · فرامل تحت على الشمال · كلتش على الشمال فوق<br>الغيار بس لما الكلتش مسحوب · لِف بالدركسيون بالسحب على الشاشة · كاميرا = تبدّل بين ورا ورا الكابينة</div>
   <button id="go">دوس للبدء</button>
 </div>
 <script src="three.min.js"></script>
@@ -737,7 +738,8 @@ const G = {
   dist: 0, top: 0, best: 0,
   jolt: 0, flash: 0, crash: 0, lean: 0,
   rivalDist: 0, finished: false, resultT: 0, won: false,
-  wheelie: 0, stoppie: 0, running: false
+  wheelie: 0, stoppie: 0, running: false,
+  steer: 0, steerIn: 0, leanN: 0, steerMode: 'drag', tiltBase: null
 };
 const IN = { throttle: 0, front: 0, rear: 0 };
 G.x = laneX(G.lane);
@@ -820,11 +822,17 @@ function physics(dt) {
   G.top = Math.max(G.top, G.v);
   G.dist += G.v * dt;
 
-  // lane position
-  const tx = laneX(G.lane);
-  const prevX = G.x;
-  G.x += (tx - G.x) * Math.min(1, dt * (4.2 - 1.6 * G.wheelie));
-  G.lean += ((G.x - prevX) / Math.max(dt, 1e-4) * 1.6 - G.lean) * Math.min(1, dt * 6);
+  // ---- steering: analog, and heavier the faster he goes ----
+  G.steer += (clamp(G.steerIn, -1, 1) - G.steer) * Math.min(1, dt * 8.0);
+  const grip = G.wheelie > 0.6 ? 0.30 : 1;              // front wheel in the air, no steering
+  const latMax = 6.6 / (1 + v * 0.055) * grip;
+  const latV = G.steer * latMax;
+  G.x += latV * dt;
+  const edge = ROAD_W / 2 - 0.85;
+  if (G.x < -edge) { G.x = -edge; G.v *= 1 - 0.6 * dt; }
+  if (G.x > edge) { G.x = edge; G.v *= 1 - 0.6 * dt; }
+  G.leanN += (clamp(latV / 2.5, -1, 1) - G.leanN) * Math.min(1, dt * 5.0);
+  G.lean = G.leanN;
 
   // ---- front wheel lift ----
   const driveNorm = clamp((drive - 3.2) / 5.2, 0, 1);
@@ -1048,10 +1056,58 @@ for (const id of ['tgAbs', 'tgTc']) {
 }
 document.getElementById('tgRestart').addEventListener('pointerdown', e => {
   e.preventDefault();
-  G.v = 0; G.gear = 1; G.rpm = IDLE; G.dist = 0; G.lane = 1; G.x = laneX(1);
+  G.v = 0; G.gear = 1; G.rpm = IDLE; G.dist = 0; G.lane = 1; G.x = 0; G.steer = 0; G.steerIn = 0; G.leanN = 0;
   G.top = 0; G.raceT = 0; G.raceOn = false; G.stall = 0; G.wheelie = 0; G.wheelieV = 0;
   G.clutch = 1; document.getElementById('clKnob').style.bottom = '91%';
   toast('من الأول');
+});
+
+// ---- steering input: drag anywhere on the road (default), or tilt the phone ----
+let steerTouch = null;
+const cvEl = document.getElementById('game');
+cvEl.addEventListener('pointerdown', e => {
+  if (G.steerMode !== 'drag') return;
+  steerTouch = { id: e.pointerId, x0: e.clientX };
+  try { cvEl.setPointerCapture(e.pointerId); } catch (err) {}
+});
+cvEl.addEventListener('pointermove', e => {
+  if (!steerTouch || e.pointerId !== steerTouch.id) return;
+  const span = Math.max(90, innerWidth * 0.20);
+  G.steerIn = clamp((e.clientX - steerTouch.x0) / span, -1, 1);
+});
+function endSteer(e) {
+  if (!steerTouch || (e && e.pointerId !== steerTouch.id)) return;
+  steerTouch = null; G.steerIn = 0;
+}
+cvEl.addEventListener('pointerup', endSteer);
+cvEl.addEventListener('pointercancel', endSteer);
+cvEl.addEventListener('pointerleave', endSteer);
+
+function onTilt(e) {
+  const g = (e.gamma || 0);
+  if (G.tiltBase === null) G.tiltBase = g;
+  G.steerIn = clamp((g - G.tiltBase) / 20, -1, 1);
+}
+const tgSteer = document.getElementById('tgSteer');
+tgSteer.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  if (G.steerMode === 'drag') {
+    const go = () => {
+      G.steerMode = 'tilt'; G.tiltBase = null;
+      addEventListener('deviceorientation', onTilt);
+      tgSteer.textContent = 'توجيه: ميل'; tgSteer.classList.add('on');
+      toast('لف الموبايل يمين وشمال');
+    };
+    if (typeof DeviceOrientationEvent !== 'undefined' && DeviceOrientationEvent.requestPermission) {
+      DeviceOrientationEvent.requestPermission().then(r => {
+        if (r === 'granted') go(); else toast('مش مسموح بالميل', true);
+      }).catch(() => toast('مش مسموح بالميل', true));
+    } else go();
+  } else {
+    G.steerMode = 'drag'; G.steerIn = 0; G.tiltBase = null;
+    removeEventListener('deviceorientation', onTilt);
+    tgSteer.textContent = 'توجيه: سحب'; tgSteer.classList.remove('on');
+  }
 });
 
 // keyboard
@@ -1064,14 +1120,15 @@ addEventListener('keydown', e => {
   if (k === 'q') { G.clutch = 1; shift(-1); G.clutch = 0; }
   if (k === 'x') { G.clutch = 1; document.getElementById('clKnob').style.bottom = '91%'; }
   if (k === 'z') { G.clutch = 0; document.getElementById('clKnob').style.bottom = '0%'; }
-  if (k === 'd' || k === 'arrowright') G.lane = Math.min(LANES - 1, G.lane + 1);
-  if (k === 'a' || k === 'arrowleft') G.lane = Math.max(0, G.lane - 1);
+  if (k === 'd' || k === 'arrowright') G.steerIn = 1;
+  if (k === 'a' || k === 'arrowleft') G.steerIn = -1;
   if (k === 'c') { CAM.mode = (CAM.mode + 1) % 3; cock.visible = CAM.mode === 1; }
 });
 addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
   if (k === 'w' || k === 'arrowup') IN.throttle = 0;
   if (k === 's' || k === 'arrowdown') IN.front = 0;
+  if (k === 'd' || k === 'arrowright' || k === 'a' || k === 'arrowleft') G.steerIn = 0;
 });
 
 /* ============================================================
@@ -1177,7 +1234,7 @@ function frame(now) {
 
   // the bike
   bike.position.x = G.x;
-  bike.rotation.z = -G.lean * 0.12;
+  bike.rotation.z = -G.leanN * 0.40;
   // positive pitch lifts the front (the bike faces -z); pivot stays on the rear tyre
   const wpitch = G.wheelie * 0.42;
   bike.rotation.x = wpitch - G.stoppie * 0.05 + G.jolt * 0.05;
@@ -1187,7 +1244,7 @@ function frame(now) {
   // the rider moves with the bike: tuck at speed, lean into the turn, sit up on a wheelie
   const tuck = clamp(G.v / 88, 0, 1) * 0.30;
   RIDER.torso.rotation.x = 0.40 + tuck + G.jolt * 0.16 - G.wheelie * 0.34;
-  RIDER.torso.rotation.z = -G.lean * 0.20;
+  RIDER.torso.rotation.z = -G.leanN * 0.26;
   RIDER.torso.position.y = RIDER.torsoY - tuck * 0.06;
   RIDER.helmet.position.y = RIDER.helmetY - tuck * 0.05;
   RIDER.helmet.position.z = RIDER.helmetZ - tuck * 0.10 + G.wheelie * 0.06;
@@ -1206,19 +1263,19 @@ function frame(now) {
     );
     camera.rotation.set(0, 0, 0);
     camera.lookAt(G.x * 0.95, 0.86 + wl * 0.62, -12 + wl * 2.2);
-    camera.rotation.z = -G.lean * 0.06;
+    camera.rotation.z = -G.leanN * 0.26;
   } else if (CAM.mode === 2) {
     // side chase: the only angle where a wheelie reads
     camera.position.set(G.x + 4.8, 1.45 + G.wheelie * 0.20, 2.4 - G.v * 0.004);
     camera.rotation.set(0, 0, 0);
     camera.lookAt(G.x, 0.78 + G.wheelie * 0.34, 0.15);
-    camera.rotation.z = -G.lean * 0.05;
+    camera.rotation.z = -G.leanN * 0.18;
   } else {
     camera.position.set(G.x * 0.85 + (Math.random() - 0.5) * 0.008, 1.16, 0);
     camera.rotation.set(0, 0, 0);
-    camera.rotation.z = -G.lean * 0.10;
+    camera.rotation.z = -G.leanN * 0.20;
     camera.rotation.x = -0.118 + G.wheelie * 0.20 - G.stoppie * 0.10;
-    camera.rotation.y = -G.lean * 0.05;
+    camera.rotation.y = -G.leanN * 0.10;
     cock.position.y = G.jolt * 0.012;
   }
 
