@@ -19,8 +19,8 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
   background:linear-gradient(to top,rgba(4,5,9,.88),rgba(4,5,9,.55) 52%,rgba(4,5,9,0))}
 #padrow{position:absolute;left:0;right:0;bottom:1.3vmin;display:flex;align-items:flex-end;justify-content:center;
   gap:var(--g);pointer-events:none;direction:ltr}
-.ctl{display:flex;flex-direction:column;align-items:center;gap:.5vmin;pointer-events:none}
-.ctl .lbl{background:transparent!important;outline:0!important;font-size:1.95vmin;font-weight:800;color:#fff;line-height:1;white-space:nowrap;
+.ctl{display:flex;flex-direction:column;align-items:center;gap:.5vmin;pointer-events:none;width:var(--d);flex:0 0 auto}
+.ctl .lbl{background:transparent!important;outline:0!important;font-size:1.4vmin;font-weight:800;color:#fff;line-height:1.05;white-space:nowrap;max-width:100%;overflow:visible;text-align:center;
   text-shadow:0 1px 4px rgba(0,0,0,.9)}
 .pad{position:relative;pointer-events:auto;outline:0!important;-webkit-tap-highlight-color:transparent;width:var(--d);height:var(--d);display:flex;align-items:center;
   justify-content:center;border-radius:22%;background:rgba(10,13,20,.58);border:var(--rb) solid var(--red);
@@ -101,7 +101,7 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
 @media (orientation: portrait){
   :root{--d:10.2vmin;--g:.8vmin}
   #padrow{flex-wrap:wrap;row-gap:.9vmin;align-items:flex-end}
-  #cluster{order:-1;flex-basis:100%;width:auto;height:22vmin;margin:0 6% .6vmin}
+  #cluster{order:-1;flex-basis:100%;width:min(36vw,20vmin*1.594);height:min(22.6vw,20vmin);margin:0 auto .6vmin}
   #sideBtns{top:31vmin;bottom:auto;right:1.6vmin;gap:1vmin}
   .sbtn{width:10vmin;height:10vmin}
   .ctl .lbl{font-size:2.4vmin}
