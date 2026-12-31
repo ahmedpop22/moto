@@ -128,6 +128,19 @@ body.fp #shifter{right:12.5vmin;bottom:1.4vmin;width:15vmin;height:15vmin}
 body.fp #shifter b{font-size:5.6vmin}
 body.fp #shifter .arrow{font-size:2.4vmin;padding:.4vmin 3.4vmin}
 body.fp #toggles{opacity:.92}
+/* ---------- rider aids strip, under the dash ---------- */
+#aids{position:absolute;left:50%;transform:translateX(-50%);bottom:26vmin;display:flex;gap:1.2vmin;
+  pointer-events:auto;direction:ltr}
+.aid{min-width:11vmin;padding:.9vmin 1.4vmin;border-radius:1.4vmin;background:rgba(9,13,19,.78);
+  border:1.5px solid rgba(200,212,232,.28);display:flex;align-items:center;justify-content:space-between;
+  gap:1vmin;box-shadow:0 3px 12px rgba(0,0,0,.45);touch-action:none;user-select:none;
+  -webkit-tap-highlight-color:transparent}
+.aid i{font-style:normal;font-size:1.9vmin;font-weight:800;color:#9fb2c8;letter-spacing:.04em}
+.aid b{font-size:2.6vmin;font-weight:900;color:#eaf1fa}
+.aid.on{border-color:rgba(90,220,150,.75);box-shadow:0 0 1.6vmin rgba(60,220,140,.35)}
+.aid.off b{color:#5d6b7c}
+.aid.hit{border-color:rgba(255,120,100,.9);box-shadow:0 0 2vmin rgba(255,90,70,.55)}
+body.fp #aids{bottom:20vmin}
 /* ---------- reel 1 layout: sliders, gauge, shifter, toggles ---------- */
 #ui{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif}
 #topstrip{position:absolute;top:1.6vmin;left:0;right:0;display:flex;justify-content:center;gap:1.4vmin;direction:ltr}
@@ -225,11 +238,14 @@ body.fp #toggles{opacity:.92}
   </div>
   <div id="toggles">
     <div class="tg" id="tgCam">كاميرا</div>
-    <div class="tg on" id="tgAbs">ABS</div>
-    <div class="tg on" id="tgTc">تراكشن</div>
     <div class="tg" id="tgSteer">توجيه: سحب</div>
     <div class="tg" id="tgClutch">كلتش يدوي</div>
     <div class="tg" id="tgRestart">إعادة</div>
+  </div>
+  <div id="aids">
+    <div class="aid" id="aidTc"><i>TC</i><b>1</b></div>
+    <div class="aid" id="aidAbs"><i>ABS</i><b>1</b></div>
+    <div class="aid" id="aidWc"><i>WC</i><b>1</b></div>
   </div>
   <div id="hint"></div>
   <div id="toast"></div>
@@ -788,7 +804,8 @@ const G = {
   rivalDist: 0, finished: false, resultT: 0, won: false,
   wheelie: 0, stoppie: 0, running: false,
   steer: 0, steerIn: 0, leanN: 0, steerMode: 'drag', tiltBase: null,
-  fz: 0, fzV: 0, rz: 0, rzV: 0, bump: 0, wob: 0, wobV: 0, slide: 0, pitch: 0
+  fz: 0, fzV: 0, rz: 0, rzV: 0, bump: 0, wob: 0, wobV: 0, slide: 0, pitch: 0,
+  aids: { tc: 1, abs: 1, wc: 1 }, tcCut: 0, spin: 0, absPulse: 0
 };
 const IN = { throttle: 0, front: 0, rear: 0 };
 G.x = laneX(G.lane);
@@ -863,8 +880,28 @@ function physics(dt) {
     drive = locked + slipping + G.popKick * GEAR_ACC[G.gear] * 1.9;
     drive *= 1 - 0.30 * G.wheelie;                                // front wheel up, less pull
   }
+  // ---- rider aids, each one felt ----
+  const A = G.aids;
+  // traction control: the rear tyre can only take so much before it spins
+  const gripLimit = 7.4 - 1.6 * Math.abs(G.leanN);
+  G.spin = clamp((drive - gripLimit) / 6, 0, 1);
+  G.tcCut = 0;
+  if (A.tc > 0) {
+    G.tcCut = clamp(G.spin * (0.25 + A.tc * 0.22), 0, 0.92);
+    drive *= 1 - G.tcCut;
+  } else {
+    drive -= G.spin * 1.3;                       // spinning wastes it
+  }
+  // wheelie control: caps how far the front can come up
+  if (A.wc > 0) {
+    const cap = 1 - A.wc * 0.24;
+    if (G.wheelie > cap) { G.wheelie = cap; G.wheelieV = Math.min(0, G.wheelieV); }
+  }
   let a = drive - 0.00042 * v * v - 0.22;
-  if (G.brakeF > 0 && G.wheelie < 0.35) a -= G.brakeF * 11.5;      // no front brake in a wheelie
+  if (G.brakeF > 0 && G.wheelie < 0.35) {
+    // ABS: with it off a locked front is stronger but it stops steering
+    a -= G.brakeF * (A.abs > 0 ? 10.4 : 12.4);
+  }
   if (G.brakeR > 0) a -= G.brakeR * 4.6;
   G.v = Math.max(0, v + a * dt);
   if (G.v > 92) G.v = 92;
@@ -873,7 +910,8 @@ function physics(dt) {
 
   // ---- steering: analog, and heavier the faster he goes ----
   G.steer += (clamp(G.steerIn, -1, 1) - G.steer) * Math.min(1, dt * 8.0);
-  const grip = G.wheelie > 0.6 ? 0.30 : 1;              // front wheel in the air, no steering
+  const locked = A.abs === 0 && G.brakeF > 0.72 && G.v > 14;   // locked front, no ABS
+  const grip = (G.wheelie > 0.6 ? 0.30 : 1) * (locked ? 0.35 : 1);
   const latMax = 6.6 / (1 + v * 0.055) * grip;
   const latV = G.steer * latMax;
   G.x += latV * dt;
@@ -914,7 +952,7 @@ function physics(dt) {
 
   // ---- speed wobble: the front goes light at speed and starts to shake ----
   const frontLight = clamp(1 - G.fz * 1.6, 0, 1) * clamp((G.v - 34) / 26, 0, 1);
-  const excite = frontLight * (0.55 + Math.abs(G.bump) * 2.2) * (1 + Math.abs(G.wob) * 4.5);
+  const excite = frontLight * (0.55 + Math.abs(G.bump) * 2.2) * (1 + Math.abs(G.wob) * 4.5) * (locked ? 2.2 : 1);
   G.wobV += (Math.random() - 0.5) * excite * 44 * dt;
   const calm = 2.6 + (1 - G.throttle) * 6.0 + G.brakeF * 9.0;   // easing off or braking settles it
   G.wobV -= G.wob * 42 * dt + G.wobV * calm * dt;
@@ -1138,10 +1176,31 @@ tgWheel.addEventListener('pointerdown', e => {
   tgWheel.textContent = G.autoClutch ? 'كلتش أوتو' : 'كلتش يدوي';
   toast(G.autoClutch ? 'الكلتش مع العربية' : 'الكلتش في إيدك');
 });
-for (const id of ['tgAbs', 'tgTc']) {
-  const el = document.getElementById(id);
-  el.addEventListener('pointerdown', e => { e.preventDefault(); el.classList.toggle('on'); });
+// ---- rider aids: three levels each, tapped to change ----
+const aidEls = {
+  tc: document.getElementById('aidTc'),
+  abs: document.getElementById('aidAbs'),
+  wc: document.getElementById('aidWc')
+};
+const AID_NAME = { tc: 'تراكشن', abs: 'ABS', wc: 'رفعة' };
+function paintAids() {
+  for (const k of ['tc', 'abs', 'wc']) {
+    const el = aidEls[k], v = G.aids[k];
+    el.querySelector('b').textContent = v;
+    el.classList.toggle('on', v > 0);
+    el.classList.toggle('off', v === 0);
+  }
 }
+for (const k of ['tc', 'abs', 'wc']) {
+  aidEls[k].addEventListener('pointerdown', e => {
+    e.preventDefault();
+    G.aids[k] = (G.aids[k] + 1) % 4;
+    paintAids();
+    SND.burst(560, 0.05, 0.07);
+    toast(AID_NAME[k] + ' ' + (G.aids[k] === 0 ? 'مقفول' : G.aids[k]));
+  });
+}
+paintAids();
 document.getElementById('tgRestart').addEventListener('pointerdown', e => {
   e.preventDefault();
   G.v = 0; G.gear = 1; G.rpm = IDLE; G.dist = 0; G.lane = 1; G.x = 0; G.steer = 0; G.steerIn = 0; G.leanN = 0;
@@ -1342,7 +1401,7 @@ function frame(now) {
   const wpitch = G.wheelie * 0.42;
   bike.rotation.x = wpitch - G.stoppie * 0.05 + G.jolt * 0.05;
   bike.position.y = Math.sin(wpitch) * 0.68 - G.stoppie * 0.02;
-  rWheel.rotation.x += G.v * dt / 0.33;
+  rWheel.rotation.x += (G.v / 0.33 + G.spin * 26 * (G.aids.tc ? 0.25 : 1)) * dt;
   fWheel.rotation.x += G.v * dt / 0.33;
   // suspension and weight transfer, all of it visible
   chassis.position.y = -G.rz * 0.075 - G.fz * 0.030 + G.bump * 0.020 - G.slide * 0.02;
@@ -1411,6 +1470,11 @@ function frame(now) {
 
   SND.update(G.rpm, G.throttle, G.v);
   updateHUD();
+  const tcHit = G.tcCut > 0.06, absHit = G.aids.abs === 0 && G.brakeF > 0.72 && G.v > 14;
+  if (aidEls.tc.classList.contains('hit') !== tcHit) aidEls.tc.classList.toggle('hit', tcHit);
+  if (aidEls.abs.classList.contains('hit') !== absHit) aidEls.abs.classList.toggle('hit', absHit);
+  const wcHit = G.aids.wc > 0 && G.wheelie >= 1 - G.aids.wc * 0.24 - 0.01;
+  if (aidEls.wc.classList.contains('hit') !== wcHit) aidEls.wc.classList.toggle('hit', wcHit);
 
   if (G.flash > 0) cv.style.filter = 'brightness(' + (1 + G.flash * 0.8) + ')';
   else if (cv.style.filter) cv.style.filter = '';
