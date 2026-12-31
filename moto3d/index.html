@@ -214,7 +214,7 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
     <div class="tg" id="tgCam">كاميرا</div>
     <div class="tg on" id="tgAbs">ABS</div>
     <div class="tg on" id="tgTc">تراكشن</div>
-    <div class="tg" id="tgWheelie">رفعة</div>
+    <div class="tg" id="tgClutch">كلتش يدوي</div>
     <div class="tg" id="tgRestart">إعادة</div>
   </div>
   <div id="hint"></div>
@@ -233,6 +233,7 @@ html,body{height:100%;overflow:hidden;background:#05060a;font-family:system-ui,-
   <h1>موتوسيكل 3D</h1>
   <div class="sub">كاميرا من ورا الكوتش، طريق سريع، وعربيات في الحارات.<br>
   اسحب الكلتش على الشمال، وغيّر من الزرار اللي على اليمين.<br>
+  الكلتش في إيدك: اسحبه وارفع البنزين، وبعدين نزّله بالراحة عشان تمشي.
   <b style="opacity:.85">لسه نسخة أولى — الشكل بسيط، الإحساس هو المهم.</b></div>
   <div class="keys">بنزين على اليمين · فرامل تحت على الشمال · كلتش على الشمال فوق<br>الغيار بس لما الكلتش مسحوب · كاميرا = تبدّل بين ورا ورا الكابينة</div>
   <button id="go">دوس للبدء</button>
@@ -605,6 +606,22 @@ function drawTFT(kmh, gear, rpm, thr) {
   }
   g.strokeStyle = '#2a3a4c'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(16, 40); g.lineTo(W - 16, 40); g.stroke();
+  // clutch / slip strip under the rev bar
+  const eng = G.eng, slip = Math.max(0, G.slip);
+  g.fillStyle = '#101a26'; g.fillRect(20, 48, 300, 10);
+  g.fillStyle = eng > 0.92 ? '#39d97a' : eng > 0.15 ? '#ffb020' : '#24384c';
+  g.fillRect(20, 48, 300 * clamp(eng, 0, 1), 10);
+  g.fillStyle = '#0a121c'; g.fillRect(330, 48, 162, 10);
+  if (slip > 0.02) { g.fillStyle = '#ff6b5e'; g.fillRect(330, 48, 162 * clamp(slip * 2.2, 0, 1), 10); }
+  g.textAlign = 'left'; g.font = '700 15px system-ui,Arial';
+  g.fillStyle = eng < 0.15 ? '#ffb020' : '#3c5a74';
+  g.fillText('CLUTCH', 20, 76);
+  g.fillStyle = slip > 0.02 ? '#ff6b5e' : '#3c5a74';
+  g.textAlign = 'right'; g.fillText(slip > 0.02 ? 'SLIP' : '', 492, 76);
+  if (G.stall) {
+    g.textAlign = 'center'; g.fillStyle = '#ff3b30'; g.font = '900 30px system-ui,Arial';
+    g.fillText('STALL', 160, 96);
+  }
   // speed
   g.textAlign = 'center';
   g.fillStyle = '#f2f7ff'; g.font = '900 120px system-ui,Arial';
@@ -694,14 +711,29 @@ const SND = {
    BIKE PHYSICS
    ============================================================ */
 const GEAR_TOP = [0, 58, 96, 134, 172, 212, 255];   // km/h at redline per gear
-const GEAR_ACC = [0, 8.6, 6.2, 4.9, 3.9, 3.1, 2.5]; // m/s^2
+const GEAR_ACC = [0, 9.4, 6.7, 5.1, 4.0, 3.2, 2.6]; // m/s^2 at the crank, per gear
 const REDLINE = 13000, IDLE = 1150;
+const CLUTCH_IN = 0.62;    // slider pulled past here = lever fully in, no drive
+const CLUTCH_BITE = 0.10;  // at or below this = lever fully out, locked
+function clutchEngagement() {
+  const c = G.clutch;
+  if (c <= CLUTCH_BITE) return 1;
+  if (c >= CLUTCH_IN) return 0;
+  return 1 - (c - CLUTCH_BITE) / (CLUTCH_IN - CLUTCH_BITE);
+}
+// auto clutch: it rides the friction zone itself, throttle = bite, speed = locked
+function autoEngagement(v) {
+  const bite = clamp(G.throttle * 2.1, 0, 1) * 0.9;
+  return clamp(Math.max(bite, clamp(v / 3.4, 0, 1)), 0, 1);
+}
 function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
 
 const G = {
   v: 0, x: 0, lane: 1, gear: 1, rpm: IDLE,
   throttle: 0, brakeF: 0, brakeR: 0,
   clutch: 0,            // 1 = fully pulled (disengaged)
+  autoClutch: false,    // manual by default: he works the lever
+  eng: 0, slip: 0, wheelieV: 0, stall: 0, stallT: 0, lugT: 0, launchHint: 0, popKick: 0, prevEng: 0, loopT: 0,
   dist: 0, top: 0, best: 0,
   jolt: 0, flash: 0, crash: 0, lean: 0,
   rivalDist: 0, finished: false, resultT: 0, won: false,
@@ -727,22 +759,61 @@ function shift(dir) {
 function physics(dt) {
   const v = G.v;
   const gt = GEAR_TOP[G.gear] / 3.6;
-  const clutched = G.clutch > 0.5;
-  // engine speed from road speed and gear, or free revving when the clutch is in
-  let targetRpm = IDLE + clamp(v / gt, 0, 1.15) * (REDLINE - IDLE);
-  if (clutched) targetRpm = IDLE + G.throttle * (REDLINE * 0.92 - IDLE);
-  G.rpm += (targetRpm - G.rpm) * Math.min(1, dt * (clutched ? 9 : 5));
-  G.rpm = clamp(G.rpm, IDLE, REDLINE);
+  const eng = G.autoClutch ? autoEngagement(v) : clutchEngagement();
+  G.eng = eng;
 
-  let a = 0;
-  if (!clutched) {
-    const falloff = 1 - clamp((G.rpm - IDLE) / (REDLINE - IDLE), 0, 1) * 0.72;
-    a += G.throttle * GEAR_ACC[G.gear] * falloff;
+  // where the engine would sit if the clutch were locked in this gear
+  const rpmRoad = IDLE * 0.55 + clamp(v / gt, 0, 1.15) * (REDLINE - IDLE * 0.55);
+
+  if (G.stall) {
+    G.rpm = Math.max(0, G.rpm - dt * 9000);
+    G.slip = 0;
+    // pull the lever in and it catches again
+    if (G.clutch > 0.5 || G.autoClutch) {
+      G.stallT += dt;
+      if (G.stallT > 0.45) { G.stall = 0; G.stallT = 0; G.rpm = IDLE; toast('دار تاني'); SND.burst(95, 0.22, 0.26); }
+    } else G.stallT = 0;
   } else {
-    a += G.throttle * 0.6;                      // creeping on a slipping clutch
+    const overRev = clamp((G.rpm - IDLE) / (REDLINE - IDLE), 0, 1);
+    const thrTorque = G.throttle * (1 - 0.55 * overRev) - 0.07;   // falls off near the redline
+    let drpm = thrTorque * 9500;
+    drpm -= eng * (G.rpm - rpmRoad) * 2.4;                        // the clutch drags the engine to road speed
+    G.rpm += drpm * dt;
+    if (G.rpm < 820 && eng > 0.55 && v < 3) {                     // lugged it to death
+      G.stall = 1; G.stallT = 0; G.rpm = 820;
+      toast('الموتور وقف — اسحب الكلتش', true); SND.burst(60, 0.42, 0.42);
+    }
+    G.rpm = clamp(G.rpm, 520, REDLINE);
+    G.slip = clamp((G.rpm - rpmRoad) / REDLINE, -0.3, 1);
+    // sitting still with the lever out and the throttle open: it dies
+    if (v < 1.6 && eng > 0.85 && G.throttle > 0.25) {
+      G.lugT += dt;
+      if (G.lugT > 0.35) {
+        G.stall = 1; G.stallT = 0; G.lugT = 0; G.rpm = 820;
+        toast('مش هتمشي من غير كلتش — اسحبه', true); SND.burst(58, 0.45, 0.45);
+      }
+    } else G.lugT = 0;
   }
-  a -= 0.00042 * v * v + 0.22;                  // drag + rolling resistance
-  if (G.brakeF > 0) a -= G.brakeF * 11.5;
+
+  // ---- drive at the wheel ----
+  let drive = 0;
+  // dumping the lever with revs on board: one hard kick, then it fades
+  if (eng > 0.72 && G.prevEng < 0.45 && G.slip > 0.12 && !G.stall) {
+    G.popKick = clamp(G.slip * 2.4, 0, 1.2);
+    SND.burst(85, 0.14, 0.22);
+  }
+  G.prevEng = eng;
+  G.popKick = Math.max(0, G.popKick - dt * 3.2);
+  if (!G.stall) {
+    const falloff = 1 - clamp((G.rpm - IDLE) / (REDLINE - IDLE), 0, 1) * 0.72;
+    const lugF = clamp((G.rpm - 1150) / 2100, 0, 1);              // no real torque down at lugging revs
+    const locked = eng * G.throttle * GEAR_ACC[G.gear] * falloff * lugF;
+    const slipping = eng < 0.92 ? eng * Math.max(0, G.slip) * GEAR_ACC[G.gear] * 1.35 : 0;
+    drive = locked + slipping + G.popKick * GEAR_ACC[G.gear] * 1.9;
+    drive *= 1 - 0.30 * G.wheelie;                                // front wheel up, less pull
+  }
+  let a = drive - 0.00042 * v * v - 0.22;
+  if (G.brakeF > 0 && G.wheelie < 0.35) a -= G.brakeF * 11.5;      // no front brake in a wheelie
   if (G.brakeR > 0) a -= G.brakeR * 4.6;
   G.v = Math.max(0, v + a * dt);
   if (G.v > 92) G.v = 92;
@@ -752,12 +823,28 @@ function physics(dt) {
   // lane position
   const tx = laneX(G.lane);
   const prevX = G.x;
-  G.x += (tx - G.x) * Math.min(1, dt * 4.2);
+  G.x += (tx - G.x) * Math.min(1, dt * (4.2 - 1.6 * G.wheelie));
   G.lean += ((G.x - prevX) / Math.max(dt, 1e-4) * 1.6 - G.lean) * Math.min(1, dt * 6);
+
+  // ---- front wheel lift ----
+  const driveNorm = clamp((drive - 3.2) / 5.2, 0, 1);
+  const popLift = G.popKick * (G.gear <= 2 ? 2.6 : 0.5) + eng * clamp(G.slip, 0, 1) * 0.8;
+  const liftTorque = driveNorm * 0.2 + popLift;
+  G.wheelieV += (liftTorque * 5.2 - G.wheelie * 6.0 - 0.6) * dt;
+  G.wheelie += G.wheelieV * dt;
+  if (G.wheelie <= 0) { G.wheelie = 0; G.wheelieV = Math.max(0, G.wheelieV); }
+  if (G.wheelie >= 1) { G.wheelie = 1; G.wheelieV = Math.min(0, G.wheelieV); }
+  // hang it up there too long and it goes over backwards
+  if (G.wheelie > 0.93) {
+    G.loopT += dt;
+    if (G.loopT > 0.55) {
+      G.wheelie = 0.15; G.wheelieV = 0; G.loopT = 0; G.popKick = 0;
+      G.v *= 0.35; G.flash = 1; SND.burst(58, 0.45, 0.5); toast('لوبت', true);
+    }
+  } else G.loopT = 0;
 
   G.jolt = Math.max(0, G.jolt - dt * 2.2);
   G.flash = Math.max(0, G.flash - dt * 2.5);
-  G.wheelie = Math.max(0, G.wheelie - dt * 1.6);
   G.stoppie = Math.max(0, G.stoppie - dt * 1.6);
 }
 
@@ -871,7 +958,7 @@ function toast(msg, bad) {
 }
 
 // vertical slider: returns 0 at the bottom, 1 at the top
-function vSlider(trackId, knobId, onVal) {
+function vSlider(trackId, knobId, onVal, spring) {
   const tr = document.getElementById(trackId), kn = document.getElementById(knobId);
   let down = false;
   function set(clientY) {
@@ -888,6 +975,7 @@ function vSlider(trackId, knobId, onVal) {
   const end = () => {
     if (!down) return;
     down = false; kn.classList.remove('grab');
+    if (spring === false) return;          // the clutch lever stays where he leaves it
     kn.style.bottom = '0%'; onVal(0);
   };
   tr.addEventListener('pointerup', end);
@@ -921,7 +1009,7 @@ function hSlider(trackId, knobId, onVal) {
   return { set };
 }
 
-vSlider('clTrack', 'clKnob', p => { G.clutch = p; });
+vSlider('clTrack', 'clKnob', p => { G.clutch = p; }, false);
 vSlider('thTrack', 'thKnob', p => { IN.throttle = p; });
 hSlider('brTrack', 'brKnob', p => { IN.front = p; });
 
@@ -942,14 +1030,17 @@ for (const [id, dir] of [['shiftUp', 1], ['shiftDown', -1]]) {
 const tgCam = document.getElementById('tgCam');
 tgCam.addEventListener('pointerdown', e => {
   e.preventDefault();
-  CAM.mode = CAM.mode === 0 ? 1 : 0;
+  CAM.mode = (CAM.mode + 1) % 3;
   cock.visible = CAM.mode === 1;
-  tgCam.classList.toggle('on', CAM.mode === 1);
+  tgCam.classList.toggle('on', CAM.mode !== 0);
 });
-const tgWheel = document.getElementById('tgWheelie');
+const tgWheel = document.getElementById('tgClutch');
 tgWheel.addEventListener('pointerdown', e => {
-  e.preventDefault(); G.wheelie = 1; SND.burst(120, 0.2, 0.2);
-  tgWheel.classList.add('on'); setTimeout(() => tgWheel.classList.remove('on'), 250);
+  e.preventDefault();
+  G.autoClutch = !G.autoClutch;
+  tgWheel.classList.toggle('on', G.autoClutch);
+  tgWheel.textContent = G.autoClutch ? 'كلتش أوتو' : 'كلتش يدوي';
+  toast(G.autoClutch ? 'الكلتش مع العربية' : 'الكلتش في إيدك');
 });
 for (const id of ['tgAbs', 'tgTc']) {
   const el = document.getElementById(id);
@@ -958,7 +1049,8 @@ for (const id of ['tgAbs', 'tgTc']) {
 document.getElementById('tgRestart').addEventListener('pointerdown', e => {
   e.preventDefault();
   G.v = 0; G.gear = 1; G.rpm = IDLE; G.dist = 0; G.lane = 1; G.x = laneX(1);
-  G.top = 0; G.raceT = 0; G.raceOn = false;
+  G.top = 0; G.raceT = 0; G.raceOn = false; G.stall = 0; G.wheelie = 0; G.wheelieV = 0;
+  G.clutch = 1; document.getElementById('clKnob').style.bottom = '91%';
   toast('من الأول');
 });
 
@@ -970,9 +1062,11 @@ addEventListener('keydown', e => {
   if (k === 's' || k === 'arrowdown') IN.front = 1;
   if (k === 'e') { G.clutch = 1; shift(+1); G.clutch = 0; }
   if (k === 'q') { G.clutch = 1; shift(-1); G.clutch = 0; }
+  if (k === 'x') { G.clutch = 1; document.getElementById('clKnob').style.bottom = '91%'; }
+  if (k === 'z') { G.clutch = 0; document.getElementById('clKnob').style.bottom = '0%'; }
   if (k === 'd' || k === 'arrowright') G.lane = Math.min(LANES - 1, G.lane + 1);
   if (k === 'a' || k === 'arrowleft') G.lane = Math.max(0, G.lane - 1);
-  if (k === 'c') { CAM.mode = CAM.mode === 0 ? 1 : 0; cock.visible = CAM.mode === 1; }
+  if (k === 'c') { CAM.mode = (CAM.mode + 1) % 3; cock.visible = CAM.mode === 1; }
 });
 addEventListener('keyup', e => {
   const k = e.key.toLowerCase();
@@ -1034,7 +1128,7 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
 
-  G.throttle += ((G.wheelie ? 0 : IN.throttle) - G.throttle) * Math.min(1, dt * 12);
+  G.throttle += (IN.throttle - G.throttle) * Math.min(1, dt * 12);
   G.brakeF += (IN.front - G.brakeF) * Math.min(1, dt * 14);
   G.brakeR += (IN.rear - G.brakeR) * Math.min(1, dt * 14);
   if (G.running) { physics(dt); G.raceT += dt; }
@@ -1083,9 +1177,11 @@ function frame(now) {
 
   // the bike
   bike.position.x = G.x;
-  bike.position.y = -G.stoppie * 0.02;
   bike.rotation.z = -G.lean * 0.12;
-  bike.rotation.x = -G.wheelie * 0.16 + G.stoppie * 0.05 + G.jolt * 0.05;
+  // positive pitch lifts the front (the bike faces -z); pivot stays on the rear tyre
+  const wpitch = G.wheelie * 0.42;
+  bike.rotation.x = wpitch - G.stoppie * 0.05 + G.jolt * 0.05;
+  bike.position.y = Math.sin(wpitch) * 0.68 - G.stoppie * 0.02;
   rWheel.rotation.x += G.v * dt / 0.33;
   fWheel.rotation.x += G.v * dt / 0.33;
   // the rider moves with the bike: tuck at speed, lean into the turn, sit up on a wheelie
@@ -1102,19 +1198,26 @@ function frame(now) {
 
   if (CAM.mode === 0) {
     const shake = Math.min(0.02, G.v / 92 * 0.02) + G.jolt * 0.02;
+    const wl = G.wheelie;
     camera.position.set(
       G.x * 0.92 + (Math.random() - 0.5) * shake,
-      1.95 + (Math.random() - 0.5) * shake,
-      4.55 - G.v * 0.006
+      1.95 + wl * 0.85 + (Math.random() - 0.5) * shake,
+      4.55 - G.v * 0.006 + wl * 0.9
     );
     camera.rotation.set(0, 0, 0);
-    camera.lookAt(G.x * 0.95, 0.86, -12);
+    camera.lookAt(G.x * 0.95, 0.86 + wl * 0.62, -12 + wl * 2.2);
     camera.rotation.z = -G.lean * 0.06;
+  } else if (CAM.mode === 2) {
+    // side chase: the only angle where a wheelie reads
+    camera.position.set(G.x + 4.8, 1.45 + G.wheelie * 0.20, 2.4 - G.v * 0.004);
+    camera.rotation.set(0, 0, 0);
+    camera.lookAt(G.x, 0.78 + G.wheelie * 0.34, 0.15);
+    camera.rotation.z = -G.lean * 0.05;
   } else {
     camera.position.set(G.x * 0.85 + (Math.random() - 0.5) * 0.008, 1.16, 0);
     camera.rotation.set(0, 0, 0);
     camera.rotation.z = -G.lean * 0.10;
-    camera.rotation.x = -0.118 - G.wheelie * 0.16 + G.stoppie * 0.10;
+    camera.rotation.x = -0.118 + G.wheelie * 0.20 - G.stoppie * 0.10;
     camera.rotation.y = -G.lean * 0.05;
     cock.position.y = G.jolt * 0.012;
   }
