@@ -239,6 +239,7 @@ body.fp #aids{bottom:20vmin}
     <div class="ts" id="tsDist"><b>0.00</b><i>KM</i></div>
     <div class="ts" id="tsTime"><b>0.0</b><i>TIME</i></div>
     <div class="ts" id="tsRival"><b>--</b><i>RIVAL</i></div>
+    <div class="ts" id="tsPass"><b>0</b><i>PASS</i></div>
   </div>
   <div class="vslider" id="clutchWrap">
     <span class="vlabel">كلتش</span>
@@ -397,12 +398,16 @@ function roadTex() {
   g.fillStyle = '#e9edf2';
   g.fillRect(W * 0.028, 0, 9, H);
   g.fillRect(W * 0.972 - 9, 0, 9, H);
-  // dashed lane separators: 4 m of 12 m
+  // dashed lane separators inside each direction: 4 m of 12 m
   const dashH = H * (4 / TILE_M);
-  for (let l = 1; l < LANES; l++) {
+  for (const l of [1, 3]) {
     const x = (l / LANES) * W - 4;
     g.fillRect(x, 0, 8, dashH);
   }
+  // centre: double solid line. This is a two-way road, one carriageway each way.
+  g.fillStyle = '#e8d26a';
+  g.fillRect(W * 0.5 - 8, 0, 5, H);
+  g.fillRect(W * 0.5 + 3, 0, 5, H);
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
@@ -453,14 +458,28 @@ function drawRails() {
     const r = rails[i];
     const x = r.s * (ROAD_W / 2 + 0.45) + roadOff(r.z);
     const yaw = Math.atan(roadSlope(r.z));
+    const hr = inTun(r.z) ? 0.0001 : 1;
     dummy.rotation.set(0, yaw, 0);
-    dummy.scale.set(1, 1, 1);
+    dummy.scale.set(hr, hr, hr);
     dummy.position.set(x, 0.62, r.z); dummy.updateMatrix(); railMesh.setMatrixAt(i, dummy.matrix);
     dummy.position.set(x, 0.30, r.z); dummy.updateMatrix(); railMesh2.setMatrixAt(i, dummy.matrix);
   }
   railMesh.instanceMatrix.needsUpdate = true;
   railMesh2.instanceMatrix.needsUpdate = true;
 }
+
+const ZC = 2600;                       // one full cycle
+const Z_BRIDGE = 560, Z_TUNNEL = 1000, Z_TOWN = 1560;
+function zoneOf(s) {
+  s = ((s % ZC) + ZC) % ZC;
+  return s < Z_BRIDGE ? 'open' : s < Z_TUNNEL ? 'bridge' : s < Z_TOWN ? 'tunnel' : 'town';
+}
+// relative z for a prop placed at absolute distance s (null when it is far ahead)
+function zProp(s) {
+  const d = (((s - G.dist) % ZC) + ZC) % ZC;
+  return d > ZC - 70 ? ZC - d : -d;
+}
+const ztmp = new THREE.Object3D();
 
 /* ---------- scenery (instanced, recycled) ---------- */
 const SCEN_LEN = 640;
@@ -502,24 +521,28 @@ function seedScenery() {
 seedScenery();
 
 const dummy = new THREE.Object3D();
+function inTun(z) { return zoneOf(distNow - z) === 'tunnel'; }
 function drawScenery() {
   for (let i = 0; i < posts.length; i++) {
+    const hp = inTun(posts[i].z) ? 0.0001 : 1;
     dummy.position.set(posts[i].x + roadOff(posts[i].z), 0.45, posts[i].z);
-    dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+    dummy.rotation.set(0, 0, 0); dummy.scale.set(hp, hp, hp); dummy.updateMatrix();
     postMesh.setMatrixAt(i, dummy.matrix);
   }
   for (let i = 0; i < trees.length; i++) {
     const t = trees[i];
     const tx = t.x + roadOff(t.z);
-    dummy.position.set(tx, t.s * 0.9, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.set(1, t.s * 1.8, 1);
+    const ht = inTun(t.z) ? 0.0001 : 1;
+    dummy.position.set(tx, t.s * 0.9, t.z); dummy.rotation.set(0, t.r, 0); dummy.scale.set(ht, t.s * 1.8 * ht, ht);
     dummy.updateMatrix(); trunkMesh.setMatrixAt(i, dummy.matrix);
-    dummy.position.set(tx, t.s * 1.9 + t.s * 1.4, t.z); dummy.scale.set(t.s * 1.35, t.s * 3.4, t.s * 1.35);
+    dummy.position.set(tx, t.s * 1.9 + t.s * 1.4, t.z); dummy.scale.set(t.s * 1.35 * ht, t.s * 3.4 * ht, t.s * 1.35 * ht);
     dummy.updateMatrix(); leafMesh.setMatrixAt(i, dummy.matrix);
   }
   for (let i = 0; i < poles.length; i++) {
     const p = poles[i];
     const px = p.x + roadOff(p.z);
-    dummy.position.set(px, 4, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1);
+    const hq = inTun(p.z) ? 0.0001 : 1;
+    dummy.position.set(px, 4, p.z); dummy.rotation.set(0, 0, 0); dummy.scale.set(hq, hq, hq);
     dummy.updateMatrix(); poleMesh.setMatrixAt(i, dummy.matrix);
     dummy.position.set(px - Math.sign(p.x) * 0.8, 7.9, p.z);
     dummy.updateMatrix(); armMesh.setMatrixAt(i, dummy.matrix);
@@ -556,9 +579,10 @@ for (let i = 0; i < BLD_N; i++) {
 function drawBuildings() {
   for (let i = 0; i < blds.length; i++) {
     const b = blds[i];
+    const hb = inTun(b.z) ? 0.0001 : 1;
     dummy.position.set(b.x + roadOff(b.z), b.h / 2, b.z);
     dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(b.w, b.h, b.d);
+    dummy.scale.set(b.w * hb, b.h * hb, b.d * hb);
     dummy.updateMatrix();
     (i % 2 ? bldMesh : bldMesh2).setMatrixAt(i >> 1, dummy.matrix);
   }
@@ -577,10 +601,240 @@ for (let i = 0; i < 7; i++) {
 }
 
 /* ============================================================
+   ROAD ZONES — the road is not the same 600 m for ever:
+   open country, a flyover crossing it, a tunnel, then a small town.
+   Everything here is anchored to the distance he has ridden, so the
+   order is always the same and it repeats every ZC metres.
+   ============================================================ */
+
+
+/* ---------- the flyover that crosses the road ---------- */
+const fly = new THREE.Group();
+(function () {
+  const conc = new THREE.MeshLambertMaterial({ color: 0xa4a7a9 });
+  const conc2 = new THREE.MeshLambertMaterial({ color: 0x83878a });
+  const deck = new THREE.Mesh(new THREE.BoxGeometry(66, 0.9, 10.5), conc);
+  deck.position.set(0, 6.4, 0); fly.add(deck);
+  for (const sz of [-1, 1]) {
+    const par = new THREE.Mesh(new THREE.BoxGeometry(66, 1.0, 0.42), conc2);
+    par.position.set(0, 7.35, sz * 5.0); fly.add(par);
+  }
+  const up = new THREE.Mesh(new THREE.PlaneGeometry(65, 9.0),
+    new THREE.MeshLambertMaterial({ color: 0x3d424a }));
+  up.rotation.x = -Math.PI / 2; up.position.set(0, 6.9, 0); fly.add(up);
+  for (const sx of [-1, 1]) {
+    const pier = new THREE.Mesh(new THREE.BoxGeometry(2.4, 6.2, 2.8), conc2);
+    pier.position.set(sx * 10.2, 3.1, 0); fly.add(pier);
+  }
+})();
+scene.add(fly);
+
+/* ---------- the tunnel ---------- */
+const TUN_SEG = 40, TUN_N = 14, TUN_LEN = TUN_SEG * TUN_N;
+const tunMat = new THREE.MeshLambertMaterial({ color: 0x8f9298, side: THREE.DoubleSide });
+const tunWallMat = new THREE.MeshLambertMaterial({ color: 0x7d8085, side: THREE.DoubleSide });
+const tunLightMat = new THREE.MeshBasicMaterial({ color: 0xffe8b4 });
+const tunKerbMat = new THREE.MeshLambertMaterial({ color: 0xb9b2a0 });
+const tunShoulderMat = new THREE.MeshLambertMaterial({ color: 0x5d6165 });
+const tunnelSegs = [];
+for (let i = 0; i < TUN_N; i++) {
+  const g = new THREE.Group();
+  for (const sx of [-1, 1]) {
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.6, 8.4, TUN_SEG), tunWallMat);
+    w.position.set(sx * 9.1, 4.2, 0); g.add(w);
+    // a painted kerb line, so the wall reads as a wall in the headlight
+    const kerb = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.30, TUN_SEG), tunKerbMat);
+    kerb.position.set(sx * 9.1, 0.15, 0); g.add(kerb);
+  }
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(18.8, 0.7, TUN_SEG), tunMat);
+  roof.position.set(0, 8.3, 0); g.add(roof);
+  // raised shoulders: no grass inside a tunnel
+  for (const sx of [-1, 1]) {
+    const sh = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.16, TUN_SEG), tunShoulderMat);
+    sh.position.set(sx * 8.1, 0.08, 0); g.add(sh);
+  }
+  for (let k = 0; k < 2; k++) {
+    const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.14, 0.6), tunLightMat);
+    lamp.position.set(0, 7.9, -TUN_SEG * 0.25 + k * TUN_SEG * 0.5); g.add(lamp);
+  }
+  tunnelSegs.push(g);
+  scene.add(g);
+}
+// portal faces at both ends, so it reads as a tunnel from far away
+const tunPortals = [];
+for (const s of [Z_TUNNEL, Z_TUNNEL + TUN_LEN]) {
+  const p = new THREE.Group();
+  const conc = new THREE.MeshLambertMaterial({ color: 0x9b9e9f });
+  for (const sx of [-1, 1]) {
+    const pil = new THREE.Mesh(new THREE.BoxGeometry(3.4, 9.4, 3.0), conc);
+    pil.position.set(sx * 10.2, 4.7, 0); p.add(pil);
+  }
+  const lin = new THREE.Mesh(new THREE.BoxGeometry(24, 2.2, 3.0), conc);
+  lin.position.set(0, 8.9, 0); p.add(lin);
+  tunPortals.push(p);
+  scene.add(p);
+}
+
+/* ---------- the small town ---------- */
+const TOWN_N = 56;
+const townBld = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1),
+  new THREE.MeshLambertMaterial({ color: 0xffffff }), TOWN_N);
+townBld.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(TOWN_N * 3), 3);
+const townData = [];
+{
+  const cols = [0xd9cfbc, 0xc9b79b, 0xe3ded3, 0xb9a894, 0xcfd6d9, 0xd7c3a6, 0xbfb3a4];
+  for (let i = 0; i < TOWN_N; i++) {
+    const s = Z_TOWN + (i / TOWN_N) * (ZC - Z_TOWN) + Math.random() * 8;
+    const side = i % 2 ? 1 : -1;
+    const c = new THREE.Color(cols[(Math.random() * cols.length) | 0]);
+    townBld.setColorAt(i, c);
+    townData.push({
+      s: s, side: side,
+      x: side * (ROAD_W / 2 + 4.5 + Math.random() * 7),
+      w: 6 + Math.random() * 9,
+      h: 5 + Math.random() * 17,
+      d: 6 + Math.random() * 8
+    });
+  }
+  townBld.instanceColor.needsUpdate = true;
+}
+scene.add(townBld);
+// lamps and shop signs down the high street
+const townLampMat = new THREE.MeshLambertMaterial({ color: 0x8f959c });
+const townHeadMat = new THREE.MeshBasicMaterial({ color: 0xffe9b8 });
+const townLampPole = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.13, 6.4, 6), townLampMat, 14);
+const townLampHead = new THREE.InstancedMesh(new THREE.BoxGeometry(0.62, 0.16, 0.34), townHeadMat, 14);
+scene.add(townLampPole, townLampHead);
+const townLampS = [];
+for (let i = 0; i < 14; i++) townLampS.push(Z_TOWN + 40 + i * ((ZC - Z_TOWN - 80) / 13));
+function signTex(txt, bg, fg) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 96;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, 256, 96);
+  g.strokeStyle = fg; g.lineWidth = 5; g.strokeRect(6, 6, 244, 84);
+  g.fillStyle = fg; g.font = '700 44px system-ui,Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(txt, 128, 52);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8;
+  return t;
+}
+const signs = [];
+for (const cfg of [
+  { s: Z_BRIDGE - 55, txt: 'كوبري', bg: '#1d4f8f' },
+  { s: Z_TUNNEL - 60, txt: 'نفق', bg: '#1d4f8f' },
+  { s: Z_TOWN - 60, txt: 'بلدة النور', bg: '#1d4f8f' },
+  { s: Z_TOWN + 260, txt: 'كاوتش', bg: '#8a2018' },
+  { s: Z_TOWN + 620, txt: 'بقالة', bg: '#1d6b46' }
+]) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 1.28),
+    new THREE.MeshLambertMaterial({ map: signTex(cfg.txt, cfg.bg, '#f3f6fa'), side: THREE.DoubleSide }));
+  m.userData = { s: cfg.s };
+  signs.push(m); scene.add(m);
+}
+// speed bumps in town: they kick the suspension, not just the paint
+const BUMPS = [];
+for (let i = 0; i < 4; i++) BUMPS.push(Z_TOWN + 150 + i * 200);
+const bumpMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(ROAD_W, 0.12, 2.2),
+  new THREE.MeshLambertMaterial({ color: 0xd8b93c }), BUMPS.length);
+scene.add(bumpMesh);
+
+let bumpKick = 0, tunnelK = 0;
+
+function updateZones(dt) {
+  const dist = G.dist;
+
+  // flyover
+  const fz = zProp(Z_BRIDGE);
+  fly.position.z = fz; fly.position.x = roadOff(fz);
+  fly.rotation.y = Math.atan(roadSlope(fz));
+  fly.visible = fz > -700 && fz < 60;
+
+  // tunnel segments
+  for (let i = 0; i < TUN_N; i++) {
+    const s = Z_TUNNEL + i * TUN_SEG + TUN_SEG / 2;
+    const z = zProp(s);
+    const g = tunnelSegs[i];
+    g.position.z = z; g.position.x = roadOff(z);
+    g.rotation.y = Math.atan(roadSlope(z));
+    g.visible = z > -700 && z < 60;
+  }
+  for (let i = 0; i < tunPortals.length; i++) {
+    const z = zProp(i ? Z_TUNNEL + TUN_LEN : Z_TUNNEL);
+    const p = tunPortals[i];
+    p.position.z = z; p.position.x = roadOff(z);
+    p.rotation.y = Math.atan(roadSlope(z));
+    p.visible = z > -700 && z < 60;
+  }
+  // how deep inside the tunnel he is
+  const sIn = ((dist % ZC) + ZC) % ZC;
+  const tunTarget = (sIn > Z_TUNNEL - 4 && sIn < Z_TUNNEL + TUN_LEN + 4) ? 1 : 0;
+  tunnelK += (tunTarget - tunnelK) * Math.min(1, dt * 3.2);
+  if (WX.baseHemi !== undefined) {
+    const k = 1 - 0.86 * tunnelK;
+    hemi.intensity = WX.baseHemi * k;
+    sun.intensity = WX.baseSun * k;
+    scene.fog.near = WX.baseFogN * (1 - 0.55 * tunnelK);
+    scene.fog.far = WX.baseFogF * (1 - 0.60 * tunnelK);
+    headLamp.intensity = Math.max(WX.baseLamp, 1.7 * tunnelK);
+    if (WX.baseBeam !== undefined) beamMat.opacity = Math.max(WX.baseBeam, 0.07 * tunnelK);
+  }
+
+  // town buildings
+  for (let i = 0; i < TOWN_N; i++) {
+    const b = townData[i];
+    const z = zProp(b.s);
+    const vis = z > -700 && z < 60;
+    ztmp.position.set(b.x + roadOff(z), b.h / 2, z);
+    ztmp.rotation.set(0, 0, 0);
+    ztmp.scale.set(vis ? b.w : 0.0001, vis ? b.h : 0.0001, vis ? b.d : 0.0001);
+    ztmp.updateMatrix();
+    townBld.setMatrixAt(i, ztmp.matrix);
+  }
+  townBld.instanceMatrix.needsUpdate = true;
+
+  for (let i = 0; i < townLampS.length; i++) {
+    const z = zProp(townLampS[i]);
+    const side = i % 2 ? 1 : -1;
+    const vis = z > -700 && z < 60;
+    const x = side * (ROAD_W / 2 + 1.4) + roadOff(z);
+    ztmp.rotation.set(0, 0, 0);
+    ztmp.scale.set(vis ? 1 : 0.0001, vis ? 1 : 0.0001, vis ? 1 : 0.0001);
+    ztmp.position.set(x, 3.2, z); ztmp.updateMatrix(); townLampPole.setMatrixAt(i, ztmp.matrix);
+    ztmp.position.set(x - side * 0.7, 6.3, z); ztmp.updateMatrix(); townLampHead.setMatrixAt(i, ztmp.matrix);
+  }
+  townLampPole.instanceMatrix.needsUpdate = true;
+  townLampHead.instanceMatrix.needsUpdate = true;
+
+  for (const m of signs) {
+    const z = zProp(m.userData.s);
+    m.position.set(ROAD_W / 2 + 2.2 + roadOff(z), 2.4, z);
+    m.rotation.y = Math.PI + Math.atan(roadSlope(z));
+    m.visible = z > -700 && z < 60;
+  }
+  for (let i = 0; i < BUMPS.length; i++) {
+    const z = zProp(BUMPS[i]);
+    ztmp.position.set(roadOff(z), 0.05, z);
+    ztmp.rotation.set(0, 0, 0);
+    ztmp.scale.set(z > -700 && z < 60 ? 1 : 0.0001, 1, 1);
+    ztmp.updateMatrix();
+    bumpMesh.setMatrixAt(i, ztmp.matrix);
+    // he crosses it: the suspension takes the hit
+    if (Math.abs(z) < 1.2 && G.v > 3 && bumpKick < 0.3) {
+      bumpKick = 1.0;
+      G.jolt = 1;
+      SND.burst(78, 0.16, 0.28);
+    }
+  }
+  bumpMesh.instanceMatrix.needsUpdate = true;
+  bumpKick = Math.max(0, bumpKick - dt * 2.6);
+}
+
+/* ============================================================
    TRAFFIC
    ============================================================ */
+// two-way: lanes 0-1 are the oncoming carriageway, 2-3 are his
+const LANE_MINE = [2, 3], LANE_ONC = [0, 1];
 const carColors = [0xd8dde4, 0x2b3d63, 0x8c1f22, 0x1d1f24, 0x6b7a52, 0xd9a326, 0x9aa3ad];
-const CAR_N = 22;
+const CAR_N = 16;
 const cars = [];
 function makeCar(big) {
   const g = new THREE.Group();
@@ -605,6 +859,20 @@ function makeCar(big) {
   const tl = new THREE.Mesh(new THREE.BoxGeometry(W * 0.86, 0.14, 0.06),
     new THREE.MeshLambertMaterial({ color: 0xff2b1e, emissive: 0x8c0f08 }));
   tl.position.set(0, 0.85, L / 2 + 0.02); g.add(tl);
+  // indicators: the traffic tells you what it is about to do
+  const indMat = new THREE.MeshLambertMaterial({ color: 0x4a3410, emissive: 0x000000 });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const ind = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.14, 0.07), indMat);
+    ind.position.set(sx * (W / 2 - 0.18), 0.62, sz * (L / 2 + 0.03));
+    g.add(ind);
+  }
+  // head lamps (they face him on the oncoming side)
+  const hlMat = new THREE.MeshLambertMaterial({ color: 0xfff4cf, emissive: 0x2b2618 });
+  for (const sx of [-1, 1]) {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.05), hlMat);
+    hl.position.set(sx * (W / 2 - 0.44), 0.78, -L / 2 - 0.02);
+    g.add(hl);
+  }
   const wheelMat = new THREE.MeshLambertMaterial({ color: 0x14161a });
   const wr = big ? 0.55 : 0.34;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
@@ -613,7 +881,7 @@ function makeCar(big) {
     w.position.set(sx * W / 2, wr, sz * L * 0.32);
     g.add(w);
   }
-  g.userData = { L: L, W: W, big: big };
+  g.userData = { L: L, W: W, big: big, indMat: indMat, hlMat: hlMat };
   return g;
 }
 function spawnCar(car, z) {
@@ -622,9 +890,14 @@ function spawnCar(car, z) {
   car.clear();
   while (fresh.children.length) car.add(fresh.children[0]);
   car.userData = fresh.userData;
-  const lane = (Math.random() * LANES) | 0;
+  const lane = LANE_MINE[(Math.random() * LANE_MINE.length) | 0];
   car.userData.lane = lane;
+  car.userData.lat = laneX(lane);
   car.userData.v = (big ? 8.5 : 11) + Math.random() * 8;   // slower than the rider: he has to weave
+  car.userData.v0 = car.userData.v;
+  car.userData.changing = 0;
+  car.userData.blink = 0;
+  car.userData.honkT = 0;
   car.position.set(laneX(lane), 0, z);
 }
 function laneX(l) { return (l - (LANES - 1) / 2) * LANE_W; }
@@ -732,6 +1005,10 @@ function applyWeather() {
   }
   const g = document.getElementById('tgWx');
   if (g) { g.textContent = 'جو: ' + WX_NAME[WX.mode]; g.classList.toggle('on', WX.mode !== 0); }
+  // baseline the tunnel dims from
+  WX.baseHemi = hemi.intensity; WX.baseSun = sun.intensity;
+  WX.baseFogN = scene.fog.near; WX.baseFogF = scene.fog.far;
+  WX.baseLamp = headLamp.intensity; WX.baseBeam = beamMat.opacity;
 }
 function stepRain(dt) {
   if (!rainMesh.visible) return;
@@ -985,7 +1262,7 @@ function autoEngagement(v) {
 function clamp(x, a, b) { return x < a ? a : x > b ? b : x; }
 
 const G = {
-  v: 0, x: 0, lane: 1, gear: 1, rpm: IDLE,
+  v: 0, x: 0, lane: 2, gear: 1, rpm: IDLE, passed: 0, raceT: 0,
   throttle: 0, brakeF: 0, brakeR: 0,
   clutch: 0,            // 1 = fully pulled (disengaged)
   autoClutch: false,    // manual by default: he works the lever
@@ -1145,7 +1422,7 @@ function physics(dt) {
   // ---- road texture under him: small irregularities that grow with speed ----
   const d0 = G.dist;
   const rough = Math.sin(d0 * 0.62) * 0.55 + Math.sin(d0 * 1.71 + 1.3) * 0.30 + Math.sin(d0 * 3.9 + 0.4) * 0.15;
-  G.bump = rough * clamp(G.v / 55, 0, 1);
+  G.bump = (rough + bumpKick) * clamp(G.v / 55, 0, 1);
 
   // ---- speed wobble: the front goes light at speed and starts to shake ----
   const frontLight = clamp(1 - G.fz * 1.6, 0, 1) * clamp((G.v - 34) / 26, 0, 1);
@@ -1254,7 +1531,7 @@ const oncoming = [];
 for (let i = 0; i < ONC_N; i++) {
   const g = makeCar(Math.random() < 0.3);
   g.rotation.y = Math.PI;
-  const lane = Math.random() < 0.5 ? 0 : 1;
+  const lane = LANE_ONC[(Math.random() * LANE_ONC.length) | 0];
   g.userData.lane = lane;
   g.userData.v = 16 + Math.random() * 10;
   g.position.set(laneX(lane), 0, -60 - Math.random() * 520);
@@ -1275,9 +1552,203 @@ scene.add(RIVAL);
     else if (h === 0x7c130d) o.material.color.setHex(0x133f8a);
   });
   RIVAL.add(rb);
-  RIVAL.userData = { v: 15.5, lane: 1 };
-  RIVAL.position.set(laneX(1), 0, -55);
+  RIVAL.userData = { v: 15.5, lane: 3 };
+  RIVAL.position.set(laneX(3), 0, -55);
 })();
+
+/* ============================================================
+   TRAFFIC THAT REACTS, AND RIDERS TO PASS
+   ============================================================ */
+const RIDERS = [];
+(function () {
+  const RCOL = [
+    [0x1f5fd0, 0x2f4a72], [0x1d8a4a, 0x3a4a2f], [0x8a5a1d, 0x5a3a2a],
+    [0x2a2a2e, 0x3a2a3a], [0x7a1d6a, 0x2a3a5a], [0x1d7a8a, 0x2a4a4a]
+  ];
+  for (let i = 0; i < 4; i++) {
+    const rb = bike.clone(true);
+    const body = RCOL[i % RCOL.length][0], jacket = RCOL[i % RCOL.length][1];
+    rb.traverse(o => {
+      if (!o.isMesh) return;
+      o.material = o.material.clone();
+      const h = o.material.color.getHex();
+      if (h === 0xb32218 || h === 0x7c130d) o.material.color.setHex(body);
+      else if (h === 0x2f4a72) o.material.color.setHex(jacket);
+    });
+    const lane = 2 + (i % 2);
+    rb.position.set(laneX(lane), 0, -130 - i * 80 - Math.random() * 50);
+    rb.userData = {
+      lane: lane, lat: laneX(lane),
+      v: 19 + Math.random() * 7, v0: 19 + Math.random() * 7,
+      lean: 0, changeT: 3 + Math.random() * 7
+    };
+    scene.add(rb);
+    RIDERS.push(rb);
+  }
+})();
+
+function laneFree(lane, z, skip) {
+  for (const o of cars) {
+    if (o === skip) continue;
+    if (o.userData.lane !== lane) continue;
+    if (Math.abs(o.position.z - z) < 26) return false;
+  }
+  return true;
+}
+
+function stepTraffic(dt) {
+  const pv = G.v;
+
+  /* ---- cars going his way ---- */
+  for (let i = 0; i < cars.length; i++) {
+    const c = cars[i], u = c.userData;
+    u.honkT = Math.max(0, u.honkT - dt);
+    u.blink = Math.max(0, u.blink - dt);
+    if (u.changing) u.changing = Math.max(0, u.changing - dt);
+
+    // the car in front of it, in its own lane
+    let gap = 1e9, vAhead = 99;
+    for (let j = 0; j < cars.length; j++) {
+      if (j === i) continue;
+      const o = cars[j];
+      if (o.userData.lane !== u.lane) continue;
+      const dz = c.position.z - o.position.z;
+      if (dz > 0.5 && dz < gap) { gap = dz; vAhead = o.userData.v; }
+    }
+    // keep a gap instead of driving through the car in front
+    if (gap < 30) {
+      const want = Math.max(2, vAhead - (30 - gap) * 0.55);
+      if (u.v > want) u.v += (want - u.v) * Math.min(1, dt * 3.4);
+    } else {
+      u.v += (u.v0 - u.v) * Math.min(1, dt * 0.55);
+    }
+
+    // the player, in the mirror and in front
+    const sameLane = Math.abs(u.lat - G.x) < 2.5;
+    const behind = -c.position.z;                 // > 0: he is behind this car
+    if (sameLane && behind > 1.5 && behind < 22 && pv > u.v + 1.5) {
+      // he is closing on it: indicator on, and pull over if the other lane is clear
+      u.blink = 0.5;
+      if (u.honkT <= 0) {
+        u.honkT = 2.2 + Math.random();
+        SND.burst(190 + Math.random() * 40, 0.10, 0.10);
+      }
+      if (!u.changing && laneFree(u.lane === 2 ? 3 : 2, c.position.z, c)) {
+        u.lane = u.lane === 2 ? 3 : 2;
+        u.changing = 1.5;
+      }
+      u.v = Math.min(u.v0 + 1.5, u.v + 1.2 * dt);
+    }
+    // it is behind him and he is slow or stopped: it brakes behind him and honks
+    if (sameLane && behind < 0 && behind > -26 && u.v > pv + 0.4) {
+      const gapB = -behind;
+      u.v = Math.min(u.v, Math.max(0, pv + (gapB - 7) * 0.8));
+      if (gapB < 13 && u.v < 1.5 && u.honkT <= 0) {
+        u.honkT = 3.0 + Math.random();
+        SND.burst(175, 0.26, 0.12);
+      }
+    }
+    // he cut in front of it: it brakes and leans on the horn
+    if (sameLane && behind < 0 && behind > -12 && u.v > pv + 1.5) {
+      u.v = Math.max(pv * 0.85, u.v - 9 * dt);
+      u.blink = 0.4;
+      if (u.honkT <= 0) { u.honkT = 2.4; SND.burst(165, 0.22, 0.13); }
+    }
+    u.v = clamp(u.v, 0, u.v0 + 3);
+
+    c.position.z += (pv - u.v) * dt;
+    u.lat += (laneX(u.lane) - u.lat) * Math.min(1, dt * (u.changing ? 1.5 : 6));
+    c.position.x = u.lat + roadOff(c.position.z);
+
+    // indicators blink while it moves over
+    const on = u.blink > 0 ? (Math.sin(performance.now() / 90) > 0 ? 0xff8a10 : 0x000000) : 0x000000;
+    if (u.indMat.emissive.getHex() !== on) u.indMat.emissive.setHex(on);
+
+    if (c.position.z > 26) { spawnCar(c, -430 - Math.random() * 180); continue; }
+    if (c.position.z < -620) { spawnCar(c, -40 - Math.random() * 60); continue; }
+
+    // contact: he ran into the back of it
+    if (Math.abs(c.position.z) < u.L / 2 + 0.9 && Math.abs(u.lat - G.x) < u.W / 2 + 0.6) {
+      G.v = Math.min(G.v, u.v * 0.5);
+      G.flash = 1; G.jolt = 1;
+      SND.burst(70, 0.35, 0.5);
+      toast('خبطة!', true);
+      u.v *= 0.8;
+      c.position.z = -(u.L / 2 + 5);
+    }
+  }
+
+  /* ---- oncoming: the other carriageway, and it can hit him ---- */
+  for (const c of oncoming) {
+    const u = c.userData;
+    c.position.z += (pv + u.v) * dt;
+    c.position.x = laneX(u.lane) + roadOff(c.position.z);
+    if (u.hlMat) u.hlMat.emissive.setHex(WX.night ? 0xfff2c8 : 0x2b2618);
+    if (c.position.z > 30) {
+      c.position.z = -420 - Math.random() * 260;
+      u.lane = LANE_ONC[(Math.random() * LANE_ONC.length) | 0];
+      c.position.x = laneX(u.lane);
+    }
+    if (Math.abs(c.position.z) < u.L / 2 + 1.1 && Math.abs(laneX(u.lane) - G.x) < u.W / 2 + 0.65) {
+      G.v *= 0.12; G.flash = 1; G.jolt = 1;
+      SND.burst(52, 0.5, 0.55);
+      toast('خبطة قدامية', true);
+      c.position.z = 24;
+    }
+  }
+
+  /* ---- the rival (still the one he is racing) ---- */
+  RIVAL.position.z += (pv - RIVAL.userData.v) * dt;
+  RIVAL.position.x = laneX(RIVAL.userData.lane) + roadOff(RIVAL.position.z);
+  if (G.running && G.engine && !G.finished) G.rivalDist += RIVAL.userData.v * dt;
+  if (RIVAL.position.z > 18) { RIVAL.position.z = -240 - Math.random() * 60; }
+
+  /* ---- other riders on the road: he has to catch them and pass ---- */
+  for (const r of RIDERS) {
+    const u = r.userData;
+    const ahead = -r.position.z;
+    // they open the throttle when he is on their tail
+    if (ahead > 0 && ahead < 28 && Math.abs(u.lat - G.x) < 2.3 && pv > u.v - 2) {
+      u.v = Math.min(u.v0 + 8, u.v + 1.8 * dt);
+      // and they move over to let him through
+      if (ahead < 18 && Math.abs(u.lat - G.x) < 1.7 && u.changeT > 1.0) {
+        u.lane = u.lane === 2 ? 3 : 2;
+        u.changeT = 2.6;                 // stay in the new lane until he is past
+      }
+    } else {
+      u.v += (u.v0 - u.v) * Math.min(1, dt * 0.5);
+    }
+    u.changeT -= dt;
+    if (u.changeT < 0) {
+      u.changeT = 4 + Math.random() * 8;
+      // no wandering across his line while he is right there
+      if (Math.abs(r.position.z) > 34) u.lane = u.lane === 2 ? 3 : 2;
+    }
+    u.lat += (laneX(u.lane) - u.lat) * Math.min(1, dt * 1.7);
+    r.position.z += (pv - u.v) * dt;
+    r.position.x = u.lat + roadOff(r.position.z);
+    const curveLean = clamp(u.v * u.v * roadCurv() / 9.0, -0.42, 0.42);
+    const moveLean = clamp((laneX(u.lane) - u.lat) * -0.20, -0.18, 0.18);
+    u.lean += ((curveLean + moveLean) - u.lean) * Math.min(1, dt * 3.2);
+    r.rotation.z = -u.lean;
+    r.rotation.x = 0.02;
+    // he clipped one
+    if (Math.abs(r.position.z) < 1.9 && Math.abs(u.lat - G.x) < 0.85) {
+      G.v *= 0.75; G.flash = 1; G.jolt = 1;
+      SND.burst(66, 0.3, 0.4);
+      toast('لمست راكب', true);
+      u.lat += (G.x > u.lat ? -1.6 : 1.6);
+    }
+    if (r.position.z > 26) {                    // passed: count it, and put the next one down the road
+      G.passed++;
+      r.position.z = -300 - Math.random() * 330;
+      u.v = u.v0;
+      u.lane = Math.random() < 0.5 ? 2 : 3;
+      u.lat = laneX(u.lane);
+      toast('عدّيت ' + G.passed);
+    }
+  }
+}
 
 /* ============================================================
    INPUT — reel 1 layout: clutch slider, throttle slider,
@@ -1408,7 +1879,7 @@ tgWx.addEventListener('pointerdown', e => {
 });
 document.getElementById('tgRestart').addEventListener('pointerdown', e => {
   e.preventDefault();
-  G.v = 0; G.gear = 1; G.rpm = IDLE; G.dist = 0; G.lane = 1; G.x = 0; G.steer = 0; G.steerIn = 0; G.leanN = 0;
+  G.v = 0; G.gear = 1; G.rpm = IDLE; G.dist = 0; G.lane = 2; G.x = laneX(2); G.steer = 0; G.steerIn = 0; G.leanN = 0;
   G.top = 0; G.raceT = 0; G.raceOn = false; G.stall = 0; G.wheelie = 0; G.wheelieV = 0;
   G.clutch = 1; document.getElementById('clKnob').style.bottom = '52%';
   toast('من الأول');
@@ -1493,6 +1964,7 @@ const rpmBarEl = document.getElementById('rpmbar');
 const tsDistEl = document.querySelector('#tsDist b');
 const tsTimeEl = document.querySelector('#tsTime b');
 const tsRivalEl = document.querySelector('#tsRival b');
+const tsPassEl = document.querySelector('#tsPass b');
 const RPMN = 12;
 for (let i = 0; i < RPMN; i++) rpmBarEl.appendChild(document.createElement('i'));
 let shownKmh = -1, shownGear = -1;
@@ -1515,6 +1987,7 @@ function updateHUD() {
   const gap = -RIVAL.position.z;
   tsRivalEl.textContent = RIVAL ? (gap >= 0 ? '+' : '') + Math.round(gap) + ' m' : '--';
   tsRivalEl.style.color = gap > 0 ? '#ff6b5e' : '#7dff9e';
+  if (tsPassEl.textContent !== String(G.passed)) tsPassEl.textContent = G.passed;
 }
 
 /* ============================================================
@@ -1563,40 +2036,8 @@ function frame(now) {
   drawBuildings();
   drawRails();
 
-  // the rival runs his own pace, in his own lane
-  RIVAL.position.z += (G.v - RIVAL.userData.v) * dt;
-  RIVAL.position.x = laneX(RIVAL.userData.lane) + roadOff(RIVAL.position.z);
-  if (G.running && G.engine && !G.finished) G.rivalDist += RIVAL.userData.v * dt;
-  if (RIVAL.position.z > 18) { RIVAL.position.z = -240 - Math.random() * 60; }
-
-
-  // oncoming: they come at him, so the closing speed is his plus theirs
-  for (const c of oncoming) {
-    c.position.z += (G.v + c.userData.v) * dt;
-    c.position.x = laneX(c.userData.lane) + roadOff(c.position.z);
-    if (c.position.z > 30) {
-      c.position.z = -420 - Math.random() * 260;
-      const lane = Math.random() < 0.5 ? 0 : 1;
-      c.userData.lane = lane;
-      c.position.x = laneX(lane);
-    }
-  }
-
-  for (const c of cars) {
-    const rel = G.v - c.userData.v;
-    c.position.z += rel * dt;
-    c.position.x = laneX(c.userData.lane) + roadOff(c.position.z);
-    if (c.position.z > 26) { spawnCar(c, -420 - Math.random() * 180); continue; }
-    if (c.position.z < -620) { spawnCar(c, -40 - Math.random() * 60); continue; }
-    if (Math.abs(c.position.z) < c.userData.L / 2 + 0.9 &&
-        Math.abs(c.position.x - G.x) < (c.userData.W / 2 + 0.55)) {
-      G.v *= 0.28;
-      G.flash = 1;
-      SND.burst(70, 0.35, 0.5);
-      c.position.z = -c.userData.L / 2 - 4;
-      toast('خبطة!', true);
-    }
-  }
+  stepTraffic(dt);
+  updateZones(dt);
 
   // the bike (hidden from the saddle: the cockpit overlay stands in for it)
   bike.visible = CAM.mode !== 1;
@@ -1742,6 +2183,9 @@ applyWeather();
 requestAnimationFrame(frame);
 window.MOTO3D = {
   G, IN, CAM, WX, applyWeather, camera, scene, shift, renderer, cockpit: cock, bike, roadGeo, roadOff,
+  cars, oncoming, RIDERS, RIVAL, updateZones, stepTraffic, zoneOf,
+  jump(s) { G.dist = s; },
+  laneX,
   redraw() { updateHUD(); drawTFT(Math.round(G.v * 3.6), G.gear, G.rpm, G.throttle); },
   step(dt, n) {
     G.throttle = IN.throttle; G.brakeF = IN.front; G.brakeR = IN.rear;
